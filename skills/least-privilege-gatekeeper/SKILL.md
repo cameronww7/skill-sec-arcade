@@ -11,7 +11,7 @@ description: Audits IAM and permission definitions against the Cloud Least Privi
 
 A least-privilege standard that nobody enforces is a document, not a control. This cabinet is the gate: it reads the permission definitions a team actually ships and reports exactly where they break the Cloud Least Privilege and Permissions Standard, with the rule ID, the line, and the fix.
 
-The split of labour matters here more than in most skills. Most of this standard is mechanically checkable: a wildcard either appears in an action string or it does not, a permission either appears in Section 7's escalation list or it does not. All of that belongs to `${CLAUDE_PLUGIN_ROOT}/scripts/least_privilege_scan.py`, which decides it the same way every run. What genuinely needs judgment is narrow and specific: whether two separately-defensible grants on the same principal form an escalation path, whether a tenancy design actually isolates tenants, and whether a grant matches the purpose it was asked for. That is your part, and it runs second.
+The split of labour matters here more than in most skills. Most of this standard is mechanically checkable: a wildcard either appears in an action string or it does not, a permission either appears in Section 7's escalation list or it does not. All of that belongs to `${CLAUDE_PLUGIN_ROOT}/skills/least-privilege-gatekeeper/scripts/least_privilege_scan.py`, which decides it the same way every run. What genuinely needs judgment is narrow and specific: whether two separately-defensible grants on the same principal form an escalation path, whether a tenancy design actually isolates tenants, and whether a grant matches the purpose it was asked for. That is your part, and it runs second.
 
 ## When to use this
 
@@ -41,7 +41,7 @@ These hold for the whole run, in every mode:
 3. Confirm the data files still match the standard:
 
 ```
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/least_privilege_scan.py verify-data
+python3 ${CLAUDE_PLUGIN_ROOT}/skills/least-privilege-gatekeeper/scripts/least_privilege_scan.py verify-data
 ```
 
 Exit code 2 means a data file has drifted from the standard. **Stop.** Report which check failed and what is missing or extra, quoting the `missing_from_data_file` and `extra_in_data_file` fields. A scan running against a drifted permission list reports a dangerous policy as clean, which is worse than no scan. Re-run this after any edit to the standard.
@@ -49,13 +49,13 @@ Exit code 2 means a data file has drifted from the standard. **Stop.** Report wh
 ## Step 1: Run the deterministic scan
 
 ```
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/least_privilege_scan.py review <path>
+python3 ${CLAUDE_PLUGIN_ROOT}/skills/least-privilege-gatekeeper/scripts/least_privilege_scan.py review <path>
 ```
 
 If a previous run's ledger exists in the target repo, pass it so the report can show progress:
 
 ```
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/least_privilege_scan.py review <path> \
+python3 ${CLAUDE_PLUGIN_ROOT}/skills/least-privilege-gatekeeper/scripts/least_privilege_scan.py review <path> \
   --previous-ledger .SEC-Arcade-save_states/least-privilege-gatekeeper/findings-ledger.json
 ```
 
@@ -127,7 +127,7 @@ Never hand-build `findings-ledger.json`; the script already produced it. The nex
 ## Reference material
 
 - `${CLAUDE_PLUGIN_ROOT}/skills/least-privilege-gatekeeper/references/cloud-least-privilege-standard.md`: the standard itself, the only source of truth for every rule. Used in every step, and never modified.
-- `${CLAUDE_PLUGIN_ROOT}/scripts/least_privilege_scan.py`: every deterministic check plus the data-file drift check, used in Steps 0, 1, and 4.
+- `${CLAUDE_PLUGIN_ROOT}/skills/least-privilege-gatekeeper/scripts/least_privilege_scan.py`: every deterministic check plus the data-file drift check, used in Steps 0, 1, and 4.
 - `${CLAUDE_PLUGIN_ROOT}/skills/least-privilege-gatekeeper/references/gatekeeper-report-template.md`: the report's section order and the save-file convention, used in Steps 3 and 6.
 - `${CLAUDE_PLUGIN_ROOT}/skills/least-privilege-gatekeeper/references/gatekeeper-rule-catalog.md`: rule-to-band mapping, the exception-tag convention, and the explicit list of what this version does not detect, used in Steps 2 and 3.
 - `${CLAUDE_PLUGIN_ROOT}/skills/least-privilege-gatekeeper/references/escalation-primitives.json`, `side-channel-permissions.json`, `prohibited-roles.json`, `structural-exceptions.json`: Sections 7, 8, 6.1, and 4.3 in machine-readable form, read by the script. Consult them directly when a finding's citation needs expanding.

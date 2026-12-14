@@ -209,7 +209,7 @@ Repeated runs need an archive, not an overwrite, so this skill is a documented e
 On the next run, pass the ledger back in so the delta can be computed:
 
 ```
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/least_privilege_scan.py review <path> \
+python3 ${CLAUDE_PLUGIN_ROOT}/skills/least-privilege-gatekeeper/scripts/least_privilege_scan.py review <path> \
   --previous-ledger .SEC-Arcade-save_states/least-privilege-gatekeeper/findings-ledger.json
 ```
 

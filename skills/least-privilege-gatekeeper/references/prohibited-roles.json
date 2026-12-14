@@ -2,7 +2,7 @@
   "source": "cloud-least-privilege-standard.md",
   "standard_version": "1.0",
   "standard_section": "6.1",
-  "description": "Section 6.1's 'Prohibited in production' table, one entry per table cell. source_cell holds the cell's exact text; scripts/least_privilege_scan.py's verify-data mode rebuilds the table from the standard and fails on any difference. identifiers are the strings the scanner actually matches; requires_judgment marks the cells whose prohibition is conditional in the standard's own wording (a count limit, 'outside the security team', 'standing', 'without an ABAC condition'), which a text scan cannot settle on its own.",
+  "description": "Section 6.1's 'Prohibited in production' table, one entry per table cell. source_cell holds the cell's exact text; skills/least-privilege-gatekeeper/scripts/least_privilege_scan.py's verify-data mode rebuilds the table from the standard and fails on any difference. identifiers are the strings the scanner actually matches; requires_judgment marks the cells whose prohibition is conditional in the standard's own wording (a count limit, 'outside the security team', 'standing', 'without an ABAC condition'), which a text scan cannot settle on its own.",
   "rule_ids": {
     "managed_or_builtin_attached": "LP-08",
     "wildcard_bearing_builtin": "WC-11",

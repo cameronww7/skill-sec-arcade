@@ -1,6 +1,6 @@
 # Gatekeeper Rule Catalog
 
-Every check `scripts/least_privilege_scan.py` performs, what band it lands in, and what this version deliberately does not detect. The script is the implementation; this file is the human-readable mirror. Keep the rule IDs here in sync with `RULE_METADATA` in that script.
+Every check `skills/least-privilege-gatekeeper/scripts/least_privilege_scan.py` performs, what band it lands in, and what this version deliberately does not detect. The script is the implementation; this file is the human-readable mirror. Keep the rule IDs here in sync with `RULE_METADATA` in that script.
 
 **Every rule ID in this catalog comes from the standard.** None are invented here. Where the standard states a requirement without giving it an ID (Sections 7 and 8 have no per-row IDs), findings are reported under the Section 15 pipeline check that performs it, with the subsection cited alongside: Section 7 under PC-04, Section 8 under PC-05.
 

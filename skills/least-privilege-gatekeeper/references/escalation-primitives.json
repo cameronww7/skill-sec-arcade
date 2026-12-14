@@ -2,7 +2,7 @@
   "source": "cloud-least-privilege-standard.md",
   "standard_version": "1.0",
   "standard_section": "7",
-  "description": "Section 7's privilege escalation primitives, one entry per table row (7.1-7.4) plus the 7.5 Kubernetes bullet list. source_cell and source_tokens hold the standard's exact permissions-column text and the exact backticked tokens inside it; permissions holds those tokens expanded to fully-qualified names where the standard used the shorthand form (a bare token inherits the service or resource prefix of the token before it). scripts/least_privilege_scan.py's verify-data mode re-extracts both from the standard and fails on any difference, and separately checks that every expanded permission is still derivable from a source token.",
+  "description": "Section 7's privilege escalation primitives, one entry per table row (7.1-7.4) plus the 7.5 Kubernetes bullet list. source_cell and source_tokens hold the standard's exact permissions-column text and the exact backticked tokens inside it; permissions holds those tokens expanded to fully-qualified names where the standard used the shorthand form (a bare token inherits the service or resource prefix of the token before it). skills/least-privilege-gatekeeper/scripts/least_privilege_scan.py's verify-data mode re-extracts both from the standard and fails on any difference, and separately checks that every expanded permission is still derivable from a source token.",
   "rule_ids": {
     "primary": "PC-04",
     "also_cites": ["LP-14", "OP-04"],

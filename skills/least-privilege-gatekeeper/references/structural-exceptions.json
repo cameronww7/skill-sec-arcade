@@ -2,7 +2,7 @@
   "source": "cloud-least-privilege-standard.md",
   "standard_version": "1.0",
   "standard_section": "4.3",
-  "description": "The closed list of structural exceptions from Section 4.3, plus the exception-record fields Section 18 requires. Every entry's source_cell fields hold the standard's exact table-cell text; scripts/least_privilege_scan.py's verify-data mode compares them back against the standard and fails on any difference. The checks object is this skill's machine-evaluable reading of the constraints text, not additional policy: nothing here is stricter or looser than the constraints column it sits next to.",
+  "description": "The closed list of structural exceptions from Section 4.3, plus the exception-record fields Section 18 requires. Every entry's source_cell fields hold the standard's exact table-cell text; skills/least-privilege-gatekeeper/scripts/least_privilege_scan.py's verify-data mode compares them back against the standard and fails on any difference. The checks object is this skill's machine-evaluable reading of the constraints text, not additional policy: nothing here is stricter or looser than the constraints column it sits next to.",
   "exception_tag": {
     "convention_owner": "least-privilege-gatekeeper skill",
     "note": "Section 4.3 requires that each exception be 'tagged in IaC and checked by the pipeline', and Section 18 requires an 'exception tag in IaC', but neither defines a tag syntax. The marker and keys below are this skill's convention so the tag can be parsed deterministically. They are not a rule from the standard; a team using a different tag format must change this object, not the standard.",

@@ -3,7 +3,8 @@
 # * TITLE:        Least Privilege Scan Test Suite
 # * FILE:         test_least_privilege_scan.py
 # * PART OF:      least-privilege-gatekeeper skill (skill-sec-arcade repo).
-# * PURPOSE:      Exercises scripts/least_privilege_scan.py against the fixture
+# * PURPOSE:      Exercises the least-privilege-gatekeeper skill's own
+# *               scripts/least_privilege_scan.py against the fixture
 # *               set under tests/fixtures/least_privilege_gatekeeper/. Every
 # *               cloud the standard covers (AWS, GCP, Azure/Entra, Kubernetes,
 # *               CI OIDC) has a compliant fixture built from the standard's
@@ -36,8 +37,10 @@
 # * EXIT CODES:   Standard unittest exit codes (0 = all passed).
 # * DEPENDENCIES: Python 3 standard library only (json, os, shutil, sys,
 # *               tempfile, unittest). Imports least_privilege_scan.py directly
-# *               from ../scripts via sys.path, the same pattern
-# *               test_bootleg_cartridge_scan.py uses.
+# *               via sys.path, the same pattern test_bootleg_cartridge_scan.py
+# *               uses, but from the skill's own scripts/ directory rather than
+# *               the repo-root one: this skill keeps its engine, its standard,
+# *               and its data files together.
 # * PERMISSIONS:  Read-only apart from the delta test's temporary directory.
 # * ASSUMPTIONS:  Run from an environment with Python 3.10+.
 # * FAILURE MODES:A missing or renamed fixture fails the specific test that
@@ -48,7 +51,8 @@
 # * LAST UPDATED: 2026-12-14
 # ******************************************************************************
 
-"""Tests for scripts/least_privilege_scan.py against the fixtures under
+"""Tests for skills/least-privilege-gatekeeper/scripts/least_privilege_scan.py
+against the fixtures under
 tests/fixtures/least_privilege_gatekeeper/. See the module header above for
 what each fixture group covers and why both the quiet-on-compliant and
 loud-on-violating directions are asserted."""
@@ -61,7 +65,9 @@ import sys
 import tempfile
 import unittest
 
-SCRIPTS_DIRECTORY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts")
+SCRIPTS_DIRECTORY = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "..", "skills", "least-privilege-gatekeeper",
+    "scripts")
 sys.path.insert(0, os.path.abspath(SCRIPTS_DIRECTORY))
 
 import least_privilege_scan  # noqa: E402

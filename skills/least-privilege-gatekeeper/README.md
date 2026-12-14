@@ -45,7 +45,7 @@ Run a review, get back an official report with a unique scan ID, an executive ov
 
 ## What it checks deterministically
 
-All of this is decided by [`scripts/least_privilege_scan.py`](../../scripts/least_privilege_scan.py), the same way every run:
+All of this is decided by [`scripts/least_privilege_scan.py`](scripts/least_privilege_scan.py), the same way every run:
 
 - Wildcards in actions, resources, principals, condition operators, GCP condition functions, OIDC subjects, Kubernetes RBAC, and Azure assignable scopes (WC-01 through WC-11)
 - Negation elements: `NotAction`, `NotResource`, `NotPrincipal`, Azure `NotActions`/`NotDataActions` (LP-10)
@@ -128,17 +128,20 @@ This skill ships as part of the [`sec-arcade`](https://github.com/cameronww7/ski
 
 ### Option 2: Just this skill
 
+This cabinet is self-contained: the engine, the standard, and the data files all live inside the skill folder, so a standalone copy needs one directory plus the shared save-state convention.
+
 ```bash
 git clone --depth 1 https://github.com/cameronww7/skill-sec-arcade.git /tmp/sec-arcade
-mkdir -p ~/.claude/sec-arcade-standalone/scripts ~/.claude/sec-arcade-standalone/references
+mkdir -p ~/.claude/sec-arcade-standalone/skills ~/.claude/sec-arcade-standalone/references
 cp -r /tmp/sec-arcade/skills/least-privilege-gatekeeper ~/.claude/skills/
 cp -r /tmp/sec-arcade/skills/least-privilege-gatekeeper ~/.claude/sec-arcade-standalone/skills/
-cp /tmp/sec-arcade/scripts/least_privilege_scan.py ~/.claude/sec-arcade-standalone/scripts/
 cp /tmp/sec-arcade/references/save-states.md ~/.claude/sec-arcade-standalone/references/
 export CLAUDE_PLUGIN_ROOT=~/.claude/sec-arcade-standalone
 ```
 
 `SKILL.md` references the script and the standard via `${CLAUDE_PLUGIN_ROOT}/...`, an environment variable Claude Code only sets automatically for a full plugin install. Installing the whole arcade (Option 1) handles this for you.
+
+The script itself needs no `CLAUDE_PLUGIN_ROOT`: it finds its data files in the sibling `references/` directory relative to its own path, so `python3 path/to/skills/least-privilege-gatekeeper/scripts/least_privilege_scan.py review <target>` works from anywhere, including CI. Use `--data-dir` only if you have deliberately moved the data files elsewhere.
 
 ## Usage
 

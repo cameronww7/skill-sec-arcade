@@ -2,7 +2,7 @@
   "source": "cloud-least-privilege-standard.md",
   "standard_version": "1.0",
   "standard_section": "8",
-  "description": "Section 8's side-channel, persistence, exfiltration, and obfuscation permissions, one entry per table cell (13 categories x 3 cloud columns). source_cell holds the cell's exact text and source_tokens its exact backticked tokens; permissions holds those tokens expanded to fully-qualified names where the standard used shorthand (a bare token inherits the service or resource prefix of the token before it). scripts/least_privilege_scan.py's verify-data mode re-extracts both and fails on any difference.",
+  "description": "Section 8's side-channel, persistence, exfiltration, and obfuscation permissions, one entry per table cell (13 categories x 3 cloud columns). source_cell holds the cell's exact text and source_tokens its exact backticked tokens; permissions holds those tokens expanded to fully-qualified names where the standard used shorthand (a bare token inherits the service or resource prefix of the token before it). skills/least-privilege-gatekeeper/scripts/least_privilege_scan.py's verify-data mode re-extracts both and fails on any difference.",
   "rule_ids": {
     "primary": "PC-05",
     "also_cites": ["LP-14", "OP-04", "DT-01"],
