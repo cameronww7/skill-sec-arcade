@@ -1,0 +1,10 @@
+{
+  "Name": "Orders Blob Reader",
+  "IsCustom": true,
+  "Description": "Read blobs in the orders containers",
+  "Actions": ["Microsoft.Storage/storageAccounts/blobServices/containers/read"],
+  "NotActions": [],
+  "DataActions": ["Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read"],
+  "NotDataActions": [],
+  "AssignableScopes": ["/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-orders-prod"]
+}

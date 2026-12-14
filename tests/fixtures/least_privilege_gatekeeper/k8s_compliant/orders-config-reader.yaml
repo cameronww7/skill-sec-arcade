@@ -1,0 +1,10 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: orders-config-reader
+  namespace: orders-prod
+rules:
+- apiGroups: [""]
+  resources: ["configmaps"]
+  resourceNames: ["orders-config"]
+  verbs: ["get"]

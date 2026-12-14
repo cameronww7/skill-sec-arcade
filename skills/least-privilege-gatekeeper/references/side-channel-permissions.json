@@ -1,0 +1,316 @@
+{
+  "source": "cloud-least-privilege-standard.md",
+  "standard_version": "1.0",
+  "standard_section": "8",
+  "description": "Section 8's side-channel, persistence, exfiltration, and obfuscation permissions, one entry per table cell (13 categories x 3 cloud columns). source_cell holds the cell's exact text and source_tokens its exact backticked tokens; permissions holds those tokens expanded to fully-qualified names where the standard used shorthand (a bare token inherits the service or resource prefix of the token before it). scripts/least_privilege_scan.py's verify-data mode re-extracts both and fails on any difference.",
+  "rule_ids": {
+    "primary": "PC-05",
+    "also_cites": ["LP-14", "OP-04", "DT-01"],
+    "note": "Section 8 has no per-row rule IDs. LP-14 is the normative rule (MUST be denied by guardrail to every principal except named security or platform roles), DT-01 requires a SIEM detection per API event, and PC-05 is the pipeline check this skill performs. Findings are reported under PC-05 with the Section 8 category cited."
+  },
+  "field_meanings": {
+    "permissions": "Fires on sight inside a grant.",
+    "qualified_permissions": "The standard's own cell text restricts these to a context a file scan cannot establish ('on log buckets', 'to external destinations', 'on ABAC-governed keys'). Reported as judgment items for the model's Step 2 pass, not as hard findings, so the qualifier is honoured rather than dropped.",
+    "suffix_permissions": "Tokens the standard wrote without a resource-provider namespace. Matched by suffix so no namespace is invented.",
+    "prose_items": "Cell text that names a capability rather than a permission string. Carried for human review and never pattern-matched."
+  },
+  "entries": [
+    {
+      "category": "Audit log tamper",
+      "cloud": "aws",
+      "source_cell": "`cloudtrail:StopLogging`, `DeleteTrail`, `UpdateTrail`, `PutEventSelectors`, `PutInsightSelectors`, `DeleteEventDataStore`, `StopEventDataStoreIngestion`; `logs:DeleteLogGroup`, `PutRetentionPolicy`, `DeleteSubscriptionFilter`; `s3:PutBucketPolicy`/`PutLifecycleConfiguration`/`DeleteObject` on log buckets",
+      "source_tokens": ["cloudtrail:StopLogging", "DeleteTrail", "UpdateTrail", "PutEventSelectors", "PutInsightSelectors", "DeleteEventDataStore", "StopEventDataStoreIngestion", "logs:DeleteLogGroup", "PutRetentionPolicy", "DeleteSubscriptionFilter", "s3:PutBucketPolicy", "PutLifecycleConfiguration", "DeleteObject"],
+      "permissions": ["cloudtrail:StopLogging", "cloudtrail:DeleteTrail", "cloudtrail:UpdateTrail", "cloudtrail:PutEventSelectors", "cloudtrail:PutInsightSelectors", "cloudtrail:DeleteEventDataStore", "cloudtrail:StopEventDataStoreIngestion", "logs:DeleteLogGroup", "logs:PutRetentionPolicy", "logs:DeleteSubscriptionFilter"],
+      "qualified_permissions": [
+        {"permissions": ["s3:PutBucketPolicy", "s3:PutLifecycleConfiguration", "s3:DeleteObject"], "qualifier": "on log buckets", "requires_judgment": true}
+      ],
+      "note": "Section 8's guardrail baseline singles these out: StopLogging, DeleteTrail, and UpdateTrail combined with PutEventSelectors are the most damaging CloudTrail operations, suspending, removing, or quietly filtering logging."
+    },
+    {
+      "category": "Audit log tamper",
+      "cloud": "gcp",
+      "source_cell": "`logging.sinks.delete`/`update`, `logging.exclusions.create`, `logging.buckets.update`/`delete`; `setIamPolicy` changes to `auditConfigs`",
+      "source_tokens": ["logging.sinks.delete", "update", "logging.exclusions.create", "logging.buckets.update", "delete", "setIamPolicy", "auditConfigs"],
+      "permissions": ["logging.sinks.delete", "logging.sinks.update", "logging.exclusions.create", "logging.buckets.update", "logging.buckets.delete"],
+      "prose_items": ["setIamPolicy changes to auditConfigs"],
+      "note": "Section 8's GCP baseline: a modified sink can redirect logs to an attacker-controlled destination."
+    },
+    {
+      "category": "Audit log tamper",
+      "cloud": "azure",
+      "source_cell": "`Microsoft.Insights/diagnosticSettings/write`/`delete`, `Microsoft.OperationalInsights/workspaces/delete`, `workspaces/purge/action`, `workspaces/tables/write` (retention); Entra diagnostic settings",
+      "source_tokens": ["Microsoft.Insights/diagnosticSettings/write", "delete", "Microsoft.OperationalInsights/workspaces/delete", "workspaces/purge/action", "workspaces/tables/write"],
+      "permissions": ["Microsoft.Insights/diagnosticSettings/write", "Microsoft.Insights/diagnosticSettings/delete", "Microsoft.OperationalInsights/workspaces/delete", "Microsoft.OperationalInsights/workspaces/purge/action", "Microsoft.OperationalInsights/workspaces/tables/write"],
+      "prose_items": ["Entra diagnostic settings"]
+    },
+    {
+      "category": "Detection tamper",
+      "cloud": "aws",
+      "source_cell": "`guardduty:DeleteDetector`, `UpdateDetector`, `CreateFilter` (auto-archive), `CreateIPSet`/`UpdateIPSet` (trusted IPs), `DisassociateFromAdministratorAccount`; `securityhub:DisableSecurityHub`, `BatchUpdateFindings`; `config:StopConfigurationRecorder`, `DeleteConfigurationRecorder`, `DeleteDeliveryChannel`; `access-analyzer:DeleteAnalyzer`, `CreateArchiveRule`; `inspector2:Disable`; `macie2:DisableMacie`",
+      "source_tokens": ["guardduty:DeleteDetector", "UpdateDetector", "CreateFilter", "CreateIPSet", "UpdateIPSet", "DisassociateFromAdministratorAccount", "securityhub:DisableSecurityHub", "BatchUpdateFindings", "config:StopConfigurationRecorder", "DeleteConfigurationRecorder", "DeleteDeliveryChannel", "access-analyzer:DeleteAnalyzer", "CreateArchiveRule", "inspector2:Disable", "macie2:DisableMacie"],
+      "permissions": ["guardduty:DeleteDetector", "guardduty:UpdateDetector", "guardduty:CreateFilter", "guardduty:CreateIPSet", "guardduty:UpdateIPSet", "guardduty:DisassociateFromAdministratorAccount", "securityhub:DisableSecurityHub", "securityhub:BatchUpdateFindings", "config:StopConfigurationRecorder", "config:DeleteConfigurationRecorder", "config:DeleteDeliveryChannel", "access-analyzer:DeleteAnalyzer", "access-analyzer:CreateArchiveRule", "inspector2:Disable", "macie2:DisableMacie"]
+    },
+    {
+      "category": "Detection tamper",
+      "cloud": "gcp",
+      "source_cell": "`securitycenter.muteconfigs.create`, `securitycenter.findings.setMute`, `securitycenter.notificationconfig.delete`/`update`",
+      "source_tokens": ["securitycenter.muteconfigs.create", "securitycenter.findings.setMute", "securitycenter.notificationconfig.delete", "update"],
+      "permissions": ["securitycenter.muteconfigs.create", "securitycenter.findings.setMute", "securitycenter.notificationconfig.delete", "securitycenter.notificationconfig.update"]
+    },
+    {
+      "category": "Detection tamper",
+      "cloud": "azure",
+      "source_cell": "`Microsoft.Security/pricings/write` (Defender downgrade), `Microsoft.Security/alertsSuppressionRules/write`, `Microsoft.Security/securityContacts/delete`, `Microsoft.SecurityInsights/alertRules/delete`, `Microsoft.SecurityInsights/automationRules/write`",
+      "source_tokens": ["Microsoft.Security/pricings/write", "Microsoft.Security/alertsSuppressionRules/write", "Microsoft.Security/securityContacts/delete", "Microsoft.SecurityInsights/alertRules/delete", "Microsoft.SecurityInsights/automationRules/write"],
+      "permissions": ["Microsoft.Security/pricings/write", "Microsoft.Security/alertsSuppressionRules/write", "Microsoft.Security/securityContacts/delete", "Microsoft.SecurityInsights/alertRules/delete", "Microsoft.SecurityInsights/automationRules/write"]
+    },
+    {
+      "category": "Guardrail tamper",
+      "cloud": "aws",
+      "source_cell": "`organizations:DetachPolicy`, `UpdatePolicy`, `DeletePolicy`, `LeaveOrganization`; boundary deletion",
+      "source_tokens": ["organizations:DetachPolicy", "UpdatePolicy", "DeletePolicy", "LeaveOrganization"],
+      "permissions": ["organizations:DetachPolicy", "organizations:UpdatePolicy", "organizations:DeletePolicy", "organizations:LeaveOrganization"],
+      "prose_items": ["boundary deletion"],
+      "note": "Section 8's baseline requires organizations:LeaveOrganization be denied org-wide. The 7.1 Org control row covers the same four permissions."
+    },
+    {
+      "category": "Guardrail tamper",
+      "cloud": "gcp",
+      "source_cell": "`orgpolicy.policy.set`, `iam.denypolicies.update`/`delete`, `accesscontextmanager.servicePerimeters.update`",
+      "source_tokens": ["orgpolicy.policy.set", "iam.denypolicies.update", "delete", "accesscontextmanager.servicePerimeters.update"],
+      "permissions": ["orgpolicy.policy.set", "iam.denypolicies.update", "iam.denypolicies.delete", "accesscontextmanager.servicePerimeters.update"]
+    },
+    {
+      "category": "Guardrail tamper",
+      "cloud": "azure",
+      "source_cell": "`Microsoft.Authorization/policyAssignments/delete`, `policyExemptions/write`, `locks/delete`, `Microsoft.Management/managementGroups/subscriptions/write` (move subscription out)",
+      "source_tokens": ["Microsoft.Authorization/policyAssignments/delete", "policyExemptions/write", "locks/delete", "Microsoft.Management/managementGroups/subscriptions/write"],
+      "permissions": ["Microsoft.Authorization/policyAssignments/delete", "Microsoft.Authorization/policyExemptions/write", "Microsoft.Authorization/locks/delete", "Microsoft.Management/managementGroups/subscriptions/write"]
+    },
+    {
+      "category": "Shadow identities",
+      "cloud": "aws",
+      "source_cell": "`iam:CreateUser`, `CreateRole`, `CreateSAMLProvider`, `UpdateSAMLProvider`, `CreateOpenIDConnectProvider`, `AddClientIDToOpenIDConnectProvider`, `UpdateOpenIDConnectProviderThumbprint`; `sts:GetFederationToken` (session survives user deletion)",
+      "source_tokens": ["iam:CreateUser", "CreateRole", "CreateSAMLProvider", "UpdateSAMLProvider", "CreateOpenIDConnectProvider", "AddClientIDToOpenIDConnectProvider", "UpdateOpenIDConnectProviderThumbprint", "sts:GetFederationToken"],
+      "permissions": ["iam:CreateUser", "iam:CreateRole", "iam:CreateSAMLProvider", "iam:UpdateSAMLProvider", "iam:CreateOpenIDConnectProvider", "iam:AddClientIDToOpenIDConnectProvider", "iam:UpdateOpenIDConnectProviderThumbprint", "sts:GetFederationToken"],
+      "note": "iam:CreateRole is in this list, so a deploy role that creates IAM roles will match. That is the standard's position, not a scanner artifact: 4.2 requires such deploy policies be generated from the IaC plan with exact ARNs and an iam:PermissionsBoundary condition, and Section 11 requires the long-lived-credential guardrail. Section 11's baseline names iam:CreateUser and iam:CreateAccessKey as SCP denies 'except named roles'."
+    },
+    {
+      "category": "Shadow identities",
+      "cloud": "gcp",
+      "source_cell": "`iam.serviceAccounts.create`, `iam.workloadIdentityPools.create`, `iam.workloadIdentityPoolProviders.create`, workforce pool creation",
+      "source_tokens": ["iam.serviceAccounts.create", "iam.workloadIdentityPools.create", "iam.workloadIdentityPoolProviders.create"],
+      "permissions": ["iam.serviceAccounts.create", "iam.workloadIdentityPools.create", "iam.workloadIdentityPoolProviders.create"],
+      "prose_items": ["workforce pool creation"]
+    },
+    {
+      "category": "Shadow identities",
+      "cloud": "azure",
+      "source_cell": "`Microsoft.ManagedIdentity/userAssignedIdentities/write`, `federatedIdentityCredentials/write`; Entra app registration, B2B invites, federated domains",
+      "source_tokens": ["Microsoft.ManagedIdentity/userAssignedIdentities/write", "federatedIdentityCredentials/write"],
+      "permissions": ["Microsoft.ManagedIdentity/userAssignedIdentities/write", "Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials/write"],
+      "prose_items": ["Entra app registration", "B2B invites", "federated domains"]
+    },
+    {
+      "category": "Credential side doors",
+      "cloud": "aws",
+      "source_cell": "`iam:CreateAccessKey`, `CreateLoginProfile`, `CreateServiceSpecificCredential`; `ssm:StartSession`; EC2 Instance Connect",
+      "source_tokens": ["iam:CreateAccessKey", "CreateLoginProfile", "CreateServiceSpecificCredential", "ssm:StartSession"],
+      "permissions": ["iam:CreateAccessKey", "iam:CreateLoginProfile", "iam:CreateServiceSpecificCredential", "ssm:StartSession"],
+      "prose_items": ["EC2 Instance Connect"]
+    },
+    {
+      "category": "Credential side doors",
+      "cloud": "gcp",
+      "source_cell": "`iam.serviceAccountKeys.create`/`upload`, `storage.hmacKeys.create`, `serviceusage.apiKeys.create`, `compute.instances.setMetadata` (ssh-keys)",
+      "source_tokens": ["iam.serviceAccountKeys.create", "upload", "storage.hmacKeys.create", "serviceusage.apiKeys.create", "compute.instances.setMetadata"],
+      "permissions": ["iam.serviceAccountKeys.create", "iam.serviceAccountKeys.upload", "storage.hmacKeys.create", "serviceusage.apiKeys.create", "compute.instances.setMetadata"],
+      "note": "ID-11 requires the iam.disableServiceAccountKeyCreation and iam.disableServiceAccountKeyUpload constraints as the structural control behind this row."
+    },
+    {
+      "category": "Credential side doors",
+      "cloud": "azure",
+      "source_cell": "`listKeys` on Storage, Cosmos DB, Event Hubs, Service Bus; `listAccountSas/action`, `listServiceSas/action`; Web publishing credentials; AKS admin credential",
+      "source_tokens": ["listKeys", "listAccountSas/action", "listServiceSas/action"],
+      "permissions": [],
+      "suffix_permissions": ["listKeys", "listKeys/action", "listAccountSas/action", "listServiceSas/action"],
+      "prose_items": ["Web publishing credentials", "AKS admin credential"],
+      "also_cites": ["CP-01", "CP-02"],
+      "note": "The standard wrote these without a resource-provider namespace because they apply across Storage, Cosmos DB, Event Hubs, and Service Bus. Matched by suffix rather than inventing a namespace per service."
+    },
+    {
+      "category": "External sharing and exfil",
+      "cloud": "aws",
+      "source_cell": "`s3:PutBucketPolicy`, `PutBucketAcl`, `PutReplicationConfiguration`, `PutAccessPointPolicy`, `PutBucketPublicAccessBlock`, `PutAccountPublicAccessBlock`; `ec2:ModifySnapshotAttribute`, `ModifyImageAttribute`; `rds:ModifyDBSnapshotAttribute`, `ModifyDBClusterSnapshotAttribute`; `ram:CreateResourceShare`, `AssociateResourceShare`; `kms:CreateGrant`, `PutKeyPolicy`; `lambda:AddPermission`, `CreateFunctionUrlConfig` (AuthType NONE); `sqs:SetQueueAttributes`, `sns:SetTopicAttributes`, `ecr:SetRepositoryPolicy`, `secretsmanager:PutResourcePolicy`, `backup:PutBackupVaultAccessPolicy`; `logs:PutSubscriptionFilter` to external destinations",
+      "source_tokens": ["s3:PutBucketPolicy", "PutBucketAcl", "PutReplicationConfiguration", "PutAccessPointPolicy", "PutBucketPublicAccessBlock", "PutAccountPublicAccessBlock", "ec2:ModifySnapshotAttribute", "ModifyImageAttribute", "rds:ModifyDBSnapshotAttribute", "ModifyDBClusterSnapshotAttribute", "ram:CreateResourceShare", "AssociateResourceShare", "kms:CreateGrant", "PutKeyPolicy", "lambda:AddPermission", "CreateFunctionUrlConfig", "sqs:SetQueueAttributes", "sns:SetTopicAttributes", "ecr:SetRepositoryPolicy", "secretsmanager:PutResourcePolicy", "backup:PutBackupVaultAccessPolicy", "logs:PutSubscriptionFilter"],
+      "permissions": ["s3:PutBucketPolicy", "s3:PutBucketAcl", "s3:PutReplicationConfiguration", "s3:PutAccessPointPolicy", "s3:PutBucketPublicAccessBlock", "s3:PutAccountPublicAccessBlock", "ec2:ModifySnapshotAttribute", "ec2:ModifyImageAttribute", "rds:ModifyDBSnapshotAttribute", "rds:ModifyDBClusterSnapshotAttribute", "ram:CreateResourceShare", "ram:AssociateResourceShare", "kms:CreateGrant", "kms:PutKeyPolicy", "lambda:AddPermission", "lambda:CreateFunctionUrlConfig", "sqs:SetQueueAttributes", "sns:SetTopicAttributes", "ecr:SetRepositoryPolicy", "secretsmanager:PutResourcePolicy", "backup:PutBackupVaultAccessPolicy"],
+      "qualified_permissions": [
+        {"permissions": ["logs:PutSubscriptionFilter"], "qualifier": "to external destinations", "requires_judgment": true}
+      ]
+    },
+    {
+      "category": "External sharing and exfil",
+      "cloud": "gcp",
+      "source_cell": "`storage.buckets.setIamPolicy`, `compute.snapshots.setIamPolicy`, `compute.images.setIamPolicy`, `bigquery.datasets.setIamPolicy`/`update`, `storagetransfer.jobs.create`, `pubsub.topics.attachSubscription`, sinks to external projects",
+      "source_tokens": ["storage.buckets.setIamPolicy", "compute.snapshots.setIamPolicy", "compute.images.setIamPolicy", "bigquery.datasets.setIamPolicy", "update", "storagetransfer.jobs.create", "pubsub.topics.attachSubscription"],
+      "permissions": ["storage.buckets.setIamPolicy", "compute.snapshots.setIamPolicy", "compute.images.setIamPolicy", "bigquery.datasets.setIamPolicy", "bigquery.datasets.update", "storagetransfer.jobs.create", "pubsub.topics.attachSubscription"],
+      "prose_items": ["sinks to external projects"]
+    },
+    {
+      "category": "External sharing and exfil",
+      "cloud": "azure",
+      "source_cell": "`Microsoft.Compute/snapshots/beginGetAccess/action`, `Microsoft.Compute/disks/beginGetAccess/action` (SAS export), storage account writes that turn on public blob access or open network rules, object replication policies, gallery sharing, Event Grid subscriptions to external endpoints",
+      "source_tokens": ["Microsoft.Compute/snapshots/beginGetAccess/action", "Microsoft.Compute/disks/beginGetAccess/action"],
+      "permissions": ["Microsoft.Compute/snapshots/beginGetAccess/action", "Microsoft.Compute/disks/beginGetAccess/action"],
+      "prose_items": ["storage account writes that turn on public blob access or open network rules", "object replication policies", "gallery sharing", "Event Grid subscriptions to external endpoints"]
+    },
+    {
+      "category": "Covert execution and scheduling",
+      "cloud": "aws",
+      "source_cell": "`events:PutRule`, `PutTargets`; `scheduler:CreateSchedule`; `lambda:PublishLayerVersion`, `CreateFunction`; `ssm:CreateAssociation`, `CreateDocument`; `cloudformation:CreateStackSet`; `iot:CreateTopicRule`",
+      "source_tokens": ["events:PutRule", "PutTargets", "scheduler:CreateSchedule", "lambda:PublishLayerVersion", "CreateFunction", "ssm:CreateAssociation", "CreateDocument", "cloudformation:CreateStackSet", "iot:CreateTopicRule"],
+      "permissions": ["events:PutRule", "events:PutTargets", "scheduler:CreateSchedule", "lambda:PublishLayerVersion", "lambda:CreateFunction", "ssm:CreateAssociation", "ssm:CreateDocument", "cloudformation:CreateStackSet", "iot:CreateTopicRule"],
+      "note": "lambda:CreateFunction appears here as well as in 7.1's PassRole combination. Section 8 lists it unqualified, so it fires on its own under PC-05; the PassRole pairing is additionally reported as an escalation chain."
+    },
+    {
+      "category": "Covert execution and scheduling",
+      "cloud": "gcp",
+      "source_cell": "`cloudscheduler.jobs.create`, `cloudfunctions.functions.create`, `run.services.create`, `eventarc.triggers.create`, `cloudbuild.builds.create`, push subscriptions",
+      "source_tokens": ["cloudscheduler.jobs.create", "cloudfunctions.functions.create", "run.services.create", "eventarc.triggers.create", "cloudbuild.builds.create"],
+      "permissions": ["cloudscheduler.jobs.create", "cloudfunctions.functions.create", "run.services.create", "eventarc.triggers.create", "cloudbuild.builds.create"],
+      "prose_items": ["push subscriptions"]
+    },
+    {
+      "category": "Covert execution and scheduling",
+      "cloud": "azure",
+      "source_cell": "Automation runbooks, Logic Apps, Function Apps, VM extensions (CustomScriptExtension), `deploymentScripts/write`",
+      "source_tokens": ["deploymentScripts/write"],
+      "permissions": [],
+      "suffix_permissions": ["deploymentScripts/write"],
+      "prose_items": ["Automation runbooks", "Logic Apps", "Function Apps", "VM extensions (CustomScriptExtension)"],
+      "note": "Written without a namespace in this cell. 7.3's Automation row gives the fully-qualified form, Microsoft.Resources/deploymentScripts/write, which the suffix match also covers."
+    },
+    {
+      "category": "Network side channels",
+      "cloud": "aws",
+      "source_cell": "`ec2:CreateVpcPeeringConnection`, `AcceptVpcPeeringConnection`, `CreateTransitGatewayVpcAttachment`, `CreateVpcEndpoint`, `AuthorizeSecurityGroupIngress`/`Egress`, `CreateInternetGateway`, `AttachInternetGateway`, `CreateNatGateway`, `CreateRoute`, `CreateTrafficMirrorSession`, `DeleteFlowLogs`; `route53:ChangeResourceRecordSets`; `route53resolver:DisassociateResolverQueryLogConfig`",
+      "source_tokens": ["ec2:CreateVpcPeeringConnection", "AcceptVpcPeeringConnection", "CreateTransitGatewayVpcAttachment", "CreateVpcEndpoint", "AuthorizeSecurityGroupIngress", "Egress", "CreateInternetGateway", "AttachInternetGateway", "CreateNatGateway", "CreateRoute", "CreateTrafficMirrorSession", "DeleteFlowLogs", "route53:ChangeResourceRecordSets", "route53resolver:DisassociateResolverQueryLogConfig"],
+      "permissions": ["ec2:CreateVpcPeeringConnection", "ec2:AcceptVpcPeeringConnection", "ec2:CreateTransitGatewayVpcAttachment", "ec2:CreateVpcEndpoint", "ec2:AuthorizeSecurityGroupIngress", "ec2:AuthorizeSecurityGroupEgress", "ec2:CreateInternetGateway", "ec2:AttachInternetGateway", "ec2:CreateNatGateway", "ec2:CreateRoute", "ec2:CreateTrafficMirrorSession", "ec2:DeleteFlowLogs", "route53:ChangeResourceRecordSets", "route53resolver:DisassociateResolverQueryLogConfig"]
+    },
+    {
+      "category": "Network side channels",
+      "cloud": "gcp",
+      "source_cell": "`compute.networks.addPeering`, `compute.firewalls.create`/`update`, `compute.routes.create`, `compute.packetMirrorings.create`, `dns.changes.create`",
+      "source_tokens": ["compute.networks.addPeering", "compute.firewalls.create", "update", "compute.routes.create", "compute.packetMirrorings.create", "dns.changes.create"],
+      "permissions": ["compute.networks.addPeering", "compute.firewalls.create", "compute.firewalls.update", "compute.routes.create", "compute.packetMirrorings.create", "dns.changes.create"]
+    },
+    {
+      "category": "Network side channels",
+      "cloud": "azure",
+      "source_cell": "`virtualNetworkPeerings/write`, `networkSecurityGroups/securityRules/write`, `routeTables/routes/write`, `privateEndpoints/write`, `networkWatchers/packetCaptures/write`, `networkWatchers/flowLogs/delete`, DNS zone writes",
+      "source_tokens": ["virtualNetworkPeerings/write", "networkSecurityGroups/securityRules/write", "routeTables/routes/write", "privateEndpoints/write", "networkWatchers/packetCaptures/write", "networkWatchers/flowLogs/delete"],
+      "permissions": [],
+      "suffix_permissions": ["virtualNetworkPeerings/write", "networkSecurityGroups/securityRules/write", "routeTables/routes/write", "privateEndpoints/write", "networkWatchers/packetCaptures/write", "networkWatchers/flowLogs/delete"],
+      "prose_items": ["DNS zone writes"],
+      "note": "All six are Microsoft.Network/* actions in practice, but the standard wrote them without the namespace, so they are matched by suffix rather than having one invented."
+    },
+    {
+      "category": "Key abuse (lockout, ransomware, re-encryption)",
+      "cloud": "aws",
+      "source_cell": "`kms:ScheduleKeyDeletion`, `DisableKey`, `PutKeyPolicy`, `ImportKeyMaterial`, `CreateCustomKeyStore`; `s3:PutEncryptionConfiguration` pointing at a foreign key",
+      "source_tokens": ["kms:ScheduleKeyDeletion", "DisableKey", "PutKeyPolicy", "ImportKeyMaterial", "CreateCustomKeyStore", "s3:PutEncryptionConfiguration"],
+      "permissions": ["kms:ScheduleKeyDeletion", "kms:DisableKey", "kms:PutKeyPolicy", "kms:ImportKeyMaterial", "kms:CreateCustomKeyStore"],
+      "qualified_permissions": [
+        {"permissions": ["s3:PutEncryptionConfiguration"], "qualifier": "pointing at a foreign key", "requires_judgment": true}
+      ]
+    },
+    {
+      "category": "Key abuse (lockout, ransomware, re-encryption)",
+      "cloud": "gcp",
+      "source_cell": "`cloudkms.cryptoKeyVersions.destroy`/`disable`, `cloudkms.cryptoKeys.setIamPolicy`, EKM connection changes",
+      "source_tokens": ["cloudkms.cryptoKeyVersions.destroy", "disable", "cloudkms.cryptoKeys.setIamPolicy"],
+      "permissions": ["cloudkms.cryptoKeyVersions.destroy", "cloudkms.cryptoKeyVersions.disable", "cloudkms.cryptoKeys.setIamPolicy"],
+      "prose_items": ["EKM connection changes"]
+    },
+    {
+      "category": "Key abuse (lockout, ransomware, re-encryption)",
+      "cloud": "azure",
+      "source_cell": "Key Vault key delete, `Microsoft.KeyVault/locations/deletedVaults/purge/action`, turning off purge protection",
+      "source_tokens": ["Microsoft.KeyVault/locations/deletedVaults/purge/action"],
+      "permissions": ["Microsoft.KeyVault/locations/deletedVaults/purge/action"],
+      "prose_items": ["Key Vault key delete", "turning off purge protection"]
+    },
+    {
+      "category": "Backup destruction",
+      "cloud": "aws",
+      "source_cell": "`backup:DeleteRecoveryPoint`, `DeleteBackupVault`, `DeleteBackupVaultLockConfiguration`; `s3:PutBucketVersioning` (suspend); `rds:DeleteDBSnapshot`; `ec2:DeleteSnapshot`",
+      "source_tokens": ["backup:DeleteRecoveryPoint", "DeleteBackupVault", "DeleteBackupVaultLockConfiguration", "s3:PutBucketVersioning", "rds:DeleteDBSnapshot", "ec2:DeleteSnapshot"],
+      "permissions": ["backup:DeleteRecoveryPoint", "backup:DeleteBackupVault", "backup:DeleteBackupVaultLockConfiguration", "s3:PutBucketVersioning", "rds:DeleteDBSnapshot", "ec2:DeleteSnapshot"]
+    },
+    {
+      "category": "Backup destruction",
+      "cloud": "gcp",
+      "source_cell": "`compute.snapshots.delete`, `storage.buckets.update` (retention or versioning off), Backup and DR vault deletes",
+      "source_tokens": ["compute.snapshots.delete", "storage.buckets.update"],
+      "permissions": ["compute.snapshots.delete", "storage.buckets.update"],
+      "prose_items": ["Backup and DR vault deletes"]
+    },
+    {
+      "category": "Backup destruction",
+      "cloud": "azure",
+      "source_cell": "`Microsoft.RecoveryServices/vaults/backupconfig/write` (soft delete off), immutability policy changes",
+      "source_tokens": ["Microsoft.RecoveryServices/vaults/backupconfig/write"],
+      "permissions": ["Microsoft.RecoveryServices/vaults/backupconfig/write"],
+      "prose_items": ["immutability policy changes"]
+    },
+    {
+      "category": "Sprawl and hiding",
+      "cloud": "aws",
+      "source_cell": "`account:EnableRegion`, `organizations:CreateAccount`, `InviteAccountToOrganization`",
+      "source_tokens": ["account:EnableRegion", "organizations:CreateAccount", "InviteAccountToOrganization"],
+      "permissions": ["account:EnableRegion", "organizations:CreateAccount", "organizations:InviteAccountToOrganization"]
+    },
+    {
+      "category": "Sprawl and hiding",
+      "cloud": "gcp",
+      "source_cell": "`resourcemanager.projects.create`, `billing.resourceAssociations.create`",
+      "source_tokens": ["resourcemanager.projects.create", "billing.resourceAssociations.create"],
+      "permissions": ["resourcemanager.projects.create", "billing.resourceAssociations.create"]
+    },
+    {
+      "category": "Sprawl and hiding",
+      "cloud": "azure",
+      "source_cell": "`Microsoft.Subscription/aliases/write`, new tenants",
+      "source_tokens": ["Microsoft.Subscription/aliases/write"],
+      "permissions": ["Microsoft.Subscription/aliases/write"],
+      "prose_items": ["new tenants"]
+    },
+    {
+      "category": "ABAC tag tampering",
+      "cloud": "aws",
+      "source_cell": "`iam:TagRole`, `UntagRole`, `TagUser`, `ec2:CreateTags`/`DeleteTags` on ABAC-governed keys",
+      "source_tokens": ["iam:TagRole", "UntagRole", "TagUser", "ec2:CreateTags", "DeleteTags"],
+      "permissions": [],
+      "qualified_permissions": [
+        {"permissions": ["iam:TagRole", "iam:UntagRole", "iam:TagUser", "ec2:CreateTags", "ec2:DeleteTags"], "qualifier": "on ABAC-governed keys", "requires_judgment": true}
+      ],
+      "also_cites": ["TI-07", "CN-03"],
+      "note": "The cell's own qualifier is 'on ABAC-governed keys', which a file scan cannot establish, so the whole row is a judgment item. TI-07 and CN-03 are the normative rules: principals MUST NOT be able to set or change their own tenant tags, and tag conditions MUST use tags the principal cannot modify."
+    },
+    {
+      "category": "ABAC tag tampering",
+      "cloud": "gcp",
+      "source_cell": "`resourcemanager.tagValueBindings.create`/`delete`",
+      "source_tokens": ["resourcemanager.tagValueBindings.create", "delete"],
+      "permissions": ["resourcemanager.tagValueBindings.create", "resourcemanager.tagValueBindings.delete"]
+    },
+    {
+      "category": "ABAC tag tampering",
+      "cloud": "azure",
+      "source_cell": "`Microsoft.Resources/tags/write`, Entra custom security attributes",
+      "source_tokens": ["Microsoft.Resources/tags/write"],
+      "permissions": ["Microsoft.Resources/tags/write"],
+      "prose_items": ["Entra custom security attributes"]
+    }
+  ]
+}

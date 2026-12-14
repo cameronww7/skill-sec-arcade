@@ -1,0 +1,5 @@
+title: Payments Exports Object Reader
+stage: GA
+includedPermissions:
+- storage.objects.get
+- storage.objects.list

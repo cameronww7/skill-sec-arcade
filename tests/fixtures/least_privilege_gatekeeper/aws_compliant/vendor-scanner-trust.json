@@ -1,0 +1,10 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Sid": "VendorScannerConfusedDeputySafe",
+    "Effect": "Allow",
+    "Principal": { "AWS": "arn:aws:iam::444455556666:role/vendor-scanner" },
+    "Action": "sts:AssumeRole",
+    "Condition": { "StringEquals": { "sts:ExternalId": "c7a1f9e2-vendor-issued-unique-value" } }
+  }]
+}

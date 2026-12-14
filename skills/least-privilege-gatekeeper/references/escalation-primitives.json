@@ -1,0 +1,463 @@
+{
+  "source": "cloud-least-privilege-standard.md",
+  "standard_version": "1.0",
+  "standard_section": "7",
+  "description": "Section 7's privilege escalation primitives, one entry per table row (7.1-7.4) plus the 7.5 Kubernetes bullet list. source_cell and source_tokens hold the standard's exact permissions-column text and the exact backticked tokens inside it; permissions holds those tokens expanded to fully-qualified names where the standard used the shorthand form (a bare token inherits the service or resource prefix of the token before it). scripts/least_privilege_scan.py's verify-data mode re-extracts both from the standard and fails on any difference, and separately checks that every expanded permission is still derivable from a source token.",
+  "rule_ids": {
+    "primary": "PC-04",
+    "also_cites": ["LP-14", "OP-04"],
+    "note": "Section 7 has no per-row rule IDs of its own. LP-14 is the normative rule (these MUST be blocked by guardrail for every principal outside a named allowlist of security and platform roles), OP-04 requires security review for any grant containing one, and PC-04 is the pipeline check this skill performs. Findings are reported under PC-04 with the 7.x subsection cited."
+  },
+  "enforcement_kinds": {
+    "fires_alone": "Granting this permission in a grant is a finding on its own, whatever the scope (Section 7 preamble: 'Granting them anywhere else is a policy violation, whatever the scope').",
+    "scope_checked": "A dedicated detector decides: the standard defines a compliant scoped form for this permission, so presence alone is not the finding.",
+    "combination_only": "The standard lists this only as the second half of a combination. It is recorded as an escalation candidate for the cross-grant judgment pass, never flagged on its own."
+  },
+  "entries": [
+    {
+      "cloud": "aws",
+      "standard_section": "7.1",
+      "class": "Policy self-edit",
+      "source_cell": "`iam:CreatePolicyVersion`, `iam:SetDefaultPolicyVersion`",
+      "source_tokens": ["iam:CreatePolicyVersion", "iam:SetDefaultPolicyVersion"],
+      "permissions": ["iam:CreatePolicyVersion", "iam:SetDefaultPolicyVersion"],
+      "enforcement": "fires_alone",
+      "path": "Rewrite an attached policy. `iam:CreatePolicyVersion` alone can yield full admin of the account."
+    },
+    {
+      "cloud": "aws",
+      "standard_section": "7.1",
+      "class": "Policy attach / inline",
+      "source_cell": "`iam:AttachUserPolicy`, `iam:AttachGroupPolicy`, `iam:AttachRolePolicy`, `iam:PutUserPolicy`, `iam:PutGroupPolicy`, `iam:PutRolePolicy`, `iam:AddUserToGroup`",
+      "source_tokens": ["iam:AttachUserPolicy", "iam:AttachGroupPolicy", "iam:AttachRolePolicy", "iam:PutUserPolicy", "iam:PutGroupPolicy", "iam:PutRolePolicy", "iam:AddUserToGroup"],
+      "permissions": ["iam:AttachUserPolicy", "iam:AttachGroupPolicy", "iam:AttachRolePolicy", "iam:PutUserPolicy", "iam:PutGroupPolicy", "iam:PutRolePolicy", "iam:AddUserToGroup"],
+      "enforcement": "fires_alone",
+      "path": "Grant yourself anything"
+    },
+    {
+      "cloud": "aws",
+      "standard_section": "7.1",
+      "class": "Boundary removal",
+      "source_cell": "`iam:DeleteRolePermissionsBoundary`, `iam:DeleteUserPermissionsBoundary`, `iam:PutRolePermissionsBoundary`, `iam:PutUserPermissionsBoundary`, `iam:DetachRolePolicy` and `iam:DeletePolicy` on guardrail policies",
+      "source_tokens": ["iam:DeleteRolePermissionsBoundary", "iam:DeleteUserPermissionsBoundary", "iam:PutRolePermissionsBoundary", "iam:PutUserPermissionsBoundary", "iam:DetachRolePolicy", "iam:DeletePolicy"],
+      "permissions": ["iam:DeleteRolePermissionsBoundary", "iam:DeleteUserPermissionsBoundary", "iam:PutRolePermissionsBoundary", "iam:PutUserPermissionsBoundary", "iam:DetachRolePolicy", "iam:DeletePolicy"],
+      "enforcement": "fires_alone",
+      "path": "Remove or replace the cap"
+    },
+    {
+      "cloud": "aws",
+      "standard_section": "7.1",
+      "class": "Trust edit",
+      "source_cell": "`iam:UpdateAssumeRolePolicy`",
+      "source_tokens": ["iam:UpdateAssumeRolePolicy"],
+      "permissions": ["iam:UpdateAssumeRolePolicy"],
+      "enforcement": "fires_alone",
+      "path": "Make a privileged role assumable"
+    },
+    {
+      "cloud": "aws",
+      "standard_section": "7.1",
+      "class": "Credential minting",
+      "source_cell": "`iam:CreateAccessKey`, `iam:CreateLoginProfile`, `iam:UpdateLoginProfile`, `iam:CreateServiceSpecificCredential`, `iam:ResetServiceSpecificCredential`",
+      "source_tokens": ["iam:CreateAccessKey", "iam:CreateLoginProfile", "iam:UpdateLoginProfile", "iam:CreateServiceSpecificCredential", "iam:ResetServiceSpecificCredential"],
+      "permissions": ["iam:CreateAccessKey", "iam:CreateLoginProfile", "iam:UpdateLoginProfile", "iam:CreateServiceSpecificCredential", "iam:ResetServiceSpecificCredential"],
+      "enforcement": "fires_alone",
+      "path": "Become another user"
+    },
+    {
+      "cloud": "aws",
+      "standard_section": "7.1",
+      "class": "PassRole into new compute",
+      "source_cell": "`iam:PassRole` plus any of: `ec2:RunInstances`, `lambda:CreateFunction` (with invoke, event source mapping, or `AddPermission`), `ecs:RegisterTaskDefinition` + `ecs:RunTask`/`CreateService`, `glue:CreateDevEndpoint`/`CreateJob`, `cloudformation:CreateStack`, `codebuild:CreateProject`, `sagemaker:CreateNotebookInstance`/`CreateTrainingJob`/`CreateProcessingJob`, `states:CreateStateMachine`, `datapipeline:CreatePipeline`",
+      "source_tokens": ["iam:PassRole", "ec2:RunInstances", "lambda:CreateFunction", "AddPermission", "ecs:RegisterTaskDefinition", "ecs:RunTask", "CreateService", "glue:CreateDevEndpoint", "CreateJob", "cloudformation:CreateStack", "codebuild:CreateProject", "sagemaker:CreateNotebookInstance", "CreateTrainingJob", "CreateProcessingJob", "states:CreateStateMachine", "datapipeline:CreatePipeline"],
+      "permissions": ["iam:PassRole"],
+      "enforcement": "scope_checked",
+      "scope_rule": "PC-08",
+      "scope_requirement": "iam:PassRole MUST name exact role ARNs and MUST carry iam:PassedToService with StringEquals (7.1, PassRole rule).",
+      "combination_with": ["ec2:RunInstances", "lambda:CreateFunction", "lambda:AddPermission", "ecs:RegisterTaskDefinition", "ecs:RunTask", "ecs:CreateService", "glue:CreateDevEndpoint", "glue:CreateJob", "cloudformation:CreateStack", "codebuild:CreateProject", "sagemaker:CreateNotebookInstance", "sagemaker:CreateTrainingJob", "sagemaker:CreateProcessingJob", "states:CreateStateMachine", "datapipeline:CreatePipeline"],
+      "path": "Run code as the passed role. With `iam:PassRole` plus `ec2:RunInstances`, an attacker gets whatever any passable role can do, up to full admin."
+    },
+    {
+      "cloud": "aws",
+      "standard_section": "7.1",
+      "class": "Hijack existing compute",
+      "source_cell": "`lambda:UpdateFunctionCode`, `lambda:UpdateFunctionConfiguration` (layers, env, role), `ec2:ModifyInstanceAttribute` (userData), `ec2:AssociateIamInstanceProfile`, `ec2:ReplaceIamInstanceProfileAssociation`, `ssm:SendCommand`, `ssm:StartSession`, `ec2-instance-connect:SendSSHPublicKey`, `ec2-instance-connect:SendSerialConsoleSSHPublicKey`, `glue:UpdateDevEndpoint`, `codebuild:UpdateProject`, `ecs:UpdateService`, `cloudformation:UpdateStack`, `cloudformation:CreateChangeSet` + `ExecuteChangeSet`, `sagemaker:CreatePresignedNotebookInstanceUrl`",
+      "source_tokens": ["lambda:UpdateFunctionCode", "lambda:UpdateFunctionConfiguration", "ec2:ModifyInstanceAttribute", "ec2:AssociateIamInstanceProfile", "ec2:ReplaceIamInstanceProfileAssociation", "ssm:SendCommand", "ssm:StartSession", "ec2-instance-connect:SendSSHPublicKey", "ec2-instance-connect:SendSerialConsoleSSHPublicKey", "glue:UpdateDevEndpoint", "codebuild:UpdateProject", "ecs:UpdateService", "cloudformation:UpdateStack", "cloudformation:CreateChangeSet", "ExecuteChangeSet", "sagemaker:CreatePresignedNotebookInstanceUrl"],
+      "permissions": ["lambda:UpdateFunctionCode", "lambda:UpdateFunctionConfiguration", "ec2:ModifyInstanceAttribute", "ec2:AssociateIamInstanceProfile", "ec2:ReplaceIamInstanceProfileAssociation", "ssm:SendCommand", "ssm:StartSession", "ec2-instance-connect:SendSSHPublicKey", "ec2-instance-connect:SendSerialConsoleSSHPublicKey", "glue:UpdateDevEndpoint", "codebuild:UpdateProject", "ecs:UpdateService", "cloudformation:UpdateStack", "cloudformation:CreateChangeSet", "cloudformation:ExecuteChangeSet", "sagemaker:CreatePresignedNotebookInstanceUrl"],
+      "enforcement": "fires_alone",
+      "path": "Run code as a role the resource already has"
+    },
+    {
+      "cloud": "aws",
+      "standard_section": "7.1",
+      "class": "Role assumption",
+      "source_cell": "`sts:AssumeRole` against roles with broad trust",
+      "source_tokens": ["sts:AssumeRole"],
+      "permissions": ["sts:AssumeRole"],
+      "enforcement": "scope_checked",
+      "scope_requirement": "The standard qualifies this as sts:AssumeRole 'against roles with broad trust'. It fires when the resource is wildcarded; a grant naming exact role ARNs is recorded as an escalation candidate instead.",
+      "path": "Lateral movement"
+    },
+    {
+      "cloud": "aws",
+      "standard_section": "7.1",
+      "class": "Identity Center",
+      "source_cell": "`sso:CreateAccountAssignment`, `sso:PutInlinePolicyToPermissionSet`, `sso:AttachManagedPolicyToPermissionSet`, `sso:CreatePermissionSet`, `identitystore:CreateGroupMembership`",
+      "source_tokens": ["sso:CreateAccountAssignment", "sso:PutInlinePolicyToPermissionSet", "sso:AttachManagedPolicyToPermissionSet", "sso:CreatePermissionSet", "identitystore:CreateGroupMembership"],
+      "permissions": ["sso:CreateAccountAssignment", "sso:PutInlinePolicyToPermissionSet", "sso:AttachManagedPolicyToPermissionSet", "sso:CreatePermissionSet", "identitystore:CreateGroupMembership"],
+      "enforcement": "fires_alone",
+      "path": "Grant yourself access to any account"
+    },
+    {
+      "cloud": "aws",
+      "standard_section": "7.1",
+      "class": "Org control",
+      "source_cell": "`organizations:UpdatePolicy`, `organizations:DetachPolicy`, `organizations:DeletePolicy`, `organizations:LeaveOrganization`",
+      "source_tokens": ["organizations:UpdatePolicy", "organizations:DetachPolicy", "organizations:DeletePolicy", "organizations:LeaveOrganization"],
+      "permissions": ["organizations:UpdatePolicy", "organizations:DetachPolicy", "organizations:DeletePolicy", "organizations:LeaveOrganization"],
+      "enforcement": "fires_alone",
+      "path": "Remove SCPs or RCPs"
+    },
+    {
+      "cloud": "gcp",
+      "standard_section": "7.2",
+      "class": "Allow-policy edit",
+      "source_cell": "`resourcemanager.organizations.setIamPolicy`, `resourcemanager.folders.setIamPolicy`, `resourcemanager.projects.setIamPolicy`, `iam.serviceAccounts.setIamPolicy`, and any `*.setIamPolicy` on resources holding privileged identities",
+      "source_tokens": ["resourcemanager.organizations.setIamPolicy", "resourcemanager.folders.setIamPolicy", "resourcemanager.projects.setIamPolicy", "iam.serviceAccounts.setIamPolicy", "*.setIamPolicy"],
+      "permissions": ["resourcemanager.organizations.setIamPolicy", "resourcemanager.folders.setIamPolicy", "resourcemanager.projects.setIamPolicy", "iam.serviceAccounts.setIamPolicy"],
+      "suffix_permissions": [".setIamPolicy"],
+      "suffix_requires_judgment": true,
+      "enforcement": "fires_alone",
+      "path": "Grant yourself anything",
+      "note": "The four named permissions fire on sight. The generic `*.setIamPolicy` form is qualified in the standard by 'on resources holding privileged identities', so a suffix match on any other service's setIamPolicy is reported as a judgment item, not a hard finding."
+    },
+    {
+      "cloud": "gcp",
+      "standard_section": "7.2",
+      "class": "Role edit",
+      "source_cell": "`iam.roles.update`, `iam.roles.create`",
+      "source_tokens": ["iam.roles.update", "iam.roles.create"],
+      "permissions": ["iam.roles.update", "iam.roles.create"],
+      "enforcement": "fires_alone",
+      "path": "Add permissions to a role you hold"
+    },
+    {
+      "cloud": "gcp",
+      "standard_section": "7.2",
+      "class": "Token minting",
+      "source_cell": "`iam.serviceAccounts.getAccessToken`, `iam.serviceAccounts.signBlob`, `iam.serviceAccounts.signJwt`, `iam.serviceAccounts.getOpenIdToken`, `iam.serviceAccounts.implicitDelegation`",
+      "source_tokens": ["iam.serviceAccounts.getAccessToken", "iam.serviceAccounts.signBlob", "iam.serviceAccounts.signJwt", "iam.serviceAccounts.getOpenIdToken", "iam.serviceAccounts.implicitDelegation"],
+      "permissions": ["iam.serviceAccounts.getAccessToken", "iam.serviceAccounts.signBlob", "iam.serviceAccounts.signJwt", "iam.serviceAccounts.getOpenIdToken", "iam.serviceAccounts.implicitDelegation"],
+      "enforcement": "fires_alone",
+      "path": "Impersonate a more privileged SA. `getAccessToken` lets the caller request an access token for a named service account."
+    },
+    {
+      "cloud": "gcp",
+      "standard_section": "7.2",
+      "class": "Key minting",
+      "source_cell": "`iam.serviceAccountKeys.create`, `storage.hmacKeys.create`, `serviceusage.apiKeys.create`",
+      "source_tokens": ["iam.serviceAccountKeys.create", "storage.hmacKeys.create", "serviceusage.apiKeys.create"],
+      "permissions": ["iam.serviceAccountKeys.create", "storage.hmacKeys.create", "serviceusage.apiKeys.create"],
+      "enforcement": "fires_alone",
+      "path": "Long-lived credentials"
+    },
+    {
+      "cloud": "gcp",
+      "standard_section": "7.2",
+      "class": "actAs into compute",
+      "source_cell": "`iam.serviceAccounts.actAs` plus: `compute.instances.create`, `cloudfunctions.functions.create`/`update`/`sourceCodeSet`, `run.services.create`/`update`, `run.jobs.create`, `cloudbuild.builds.create`, `cloudscheduler.jobs.create`, `composer.environments.create`, `dataflow.jobs.create`, `dataproc.clusters.create`, `deploymentmanager.deployments.create`, `workflows.workflows.create`",
+      "source_tokens": ["iam.serviceAccounts.actAs", "compute.instances.create", "cloudfunctions.functions.create", "update", "sourceCodeSet", "run.services.create", "update", "run.jobs.create", "cloudbuild.builds.create", "cloudscheduler.jobs.create", "composer.environments.create", "dataflow.jobs.create", "dataproc.clusters.create", "deploymentmanager.deployments.create", "workflows.workflows.create"],
+      "permissions": ["iam.serviceAccounts.actAs"],
+      "enforcement": "scope_checked",
+      "scope_rule": "PC-08",
+      "scope_requirement": "actAs MUST be bound on the single service account resource, never at project level (4.2, 6.1, Section 17).",
+      "combination_with": ["compute.instances.create", "cloudfunctions.functions.create", "cloudfunctions.functions.update", "cloudfunctions.functions.sourceCodeSet", "run.services.create", "run.services.update", "run.jobs.create", "cloudbuild.builds.create", "cloudscheduler.jobs.create", "composer.environments.create", "dataflow.jobs.create", "dataproc.clusters.create", "deploymentmanager.deployments.create", "workflows.workflows.create"],
+      "path": "Run code as the SA"
+    },
+    {
+      "cloud": "gcp",
+      "standard_section": "7.2",
+      "class": "Existing compute hijack",
+      "source_cell": "`compute.instances.setMetadata`, `compute.projects.setCommonInstanceMetadata` (SSH keys, startup scripts), `compute.instances.setServiceAccount`",
+      "source_tokens": ["compute.instances.setMetadata", "compute.projects.setCommonInstanceMetadata", "compute.instances.setServiceAccount"],
+      "permissions": ["compute.instances.setMetadata", "compute.projects.setCommonInstanceMetadata", "compute.instances.setServiceAccount"],
+      "enforcement": "fires_alone",
+      "path": "Run code as the instance SA"
+    },
+    {
+      "cloud": "gcp",
+      "standard_section": "7.2",
+      "class": "Federation tamper",
+      "source_cell": "`iam.workloadIdentityPools.create`, `iam.workloadIdentityPoolProviders.create`/`update`",
+      "source_tokens": ["iam.workloadIdentityPools.create", "iam.workloadIdentityPoolProviders.create", "update"],
+      "permissions": ["iam.workloadIdentityPools.create", "iam.workloadIdentityPoolProviders.create", "iam.workloadIdentityPoolProviders.update"],
+      "enforcement": "fires_alone",
+      "path": "Trust an attacker IdP"
+    },
+    {
+      "cloud": "gcp",
+      "standard_section": "7.2",
+      "class": "Guardrail tamper",
+      "source_cell": "`orgpolicy.policy.set`, `iam.denypolicies.update`/`delete`",
+      "source_tokens": ["orgpolicy.policy.set", "iam.denypolicies.update", "delete"],
+      "permissions": ["orgpolicy.policy.set", "iam.denypolicies.update", "iam.denypolicies.delete"],
+      "enforcement": "fires_alone",
+      "path": "Remove constraints"
+    },
+    {
+      "cloud": "gcp",
+      "standard_section": "7.2",
+      "class": "GKE bridge",
+      "source_cell": "`container.clusterRoleBindings.create`, `container.roleBindings.create`",
+      "source_tokens": ["container.clusterRoleBindings.create", "container.roleBindings.create"],
+      "permissions": ["container.clusterRoleBindings.create", "container.roleBindings.create"],
+      "enforcement": "fires_alone",
+      "path": "In-cluster admin"
+    },
+    {
+      "cloud": "azure",
+      "standard_section": "7.3",
+      "class": "Role assignment",
+      "source_cell": "`Microsoft.Authorization/roleAssignments/write`",
+      "source_tokens": ["Microsoft.Authorization/roleAssignments/write"],
+      "permissions": ["Microsoft.Authorization/roleAssignments/write"],
+      "enforcement": "fires_alone",
+      "path": "Assign any role to any principal"
+    },
+    {
+      "cloud": "azure",
+      "standard_section": "7.3",
+      "class": "Role definition",
+      "source_cell": "`Microsoft.Authorization/roleDefinitions/write`",
+      "source_tokens": ["Microsoft.Authorization/roleDefinitions/write"],
+      "permissions": ["Microsoft.Authorization/roleDefinitions/write"],
+      "enforcement": "fires_alone",
+      "path": "Widen a role you already hold"
+    },
+    {
+      "cloud": "azure",
+      "standard_section": "7.3",
+      "class": "Root elevation",
+      "source_cell": "`Microsoft.Authorization/elevateAccess/action`",
+      "source_tokens": ["Microsoft.Authorization/elevateAccess/action"],
+      "permissions": ["Microsoft.Authorization/elevateAccess/action"],
+      "enforcement": "fires_alone",
+      "path": "Global Admin gains User Access Administrator at root"
+    },
+    {
+      "cloud": "azure",
+      "standard_section": "7.3",
+      "class": "VM execution",
+      "source_cell": "`Microsoft.Compute/virtualMachines/runCommand/action`, `Microsoft.Compute/virtualMachines/runCommands/write`, `Microsoft.Compute/virtualMachines/extensions/write`",
+      "source_tokens": ["Microsoft.Compute/virtualMachines/runCommand/action", "Microsoft.Compute/virtualMachines/runCommands/write", "Microsoft.Compute/virtualMachines/extensions/write"],
+      "permissions": ["Microsoft.Compute/virtualMachines/runCommand/action", "Microsoft.Compute/virtualMachines/runCommands/write", "Microsoft.Compute/virtualMachines/extensions/write"],
+      "enforcement": "fires_alone",
+      "path": "Run code as the VM's managed identity"
+    },
+    {
+      "cloud": "azure",
+      "standard_section": "7.3",
+      "class": "Identity attach",
+      "source_cell": "`Microsoft.ManagedIdentity/userAssignedIdentities/assign/action` + `Microsoft.Compute/virtualMachines/write`",
+      "source_tokens": ["Microsoft.ManagedIdentity/userAssignedIdentities/assign/action", "Microsoft.Compute/virtualMachines/write"],
+      "permissions": ["Microsoft.ManagedIdentity/userAssignedIdentities/assign/action"],
+      "enforcement": "fires_alone",
+      "combination_with": ["Microsoft.Compute/virtualMachines/write"],
+      "path": "Attach an admin identity to a new or existing VM you control, then run commands as it"
+    },
+    {
+      "cloud": "azure",
+      "standard_section": "7.3",
+      "class": "Federated credential",
+      "source_cell": "`Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials/write`",
+      "source_tokens": ["Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials/write"],
+      "permissions": ["Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials/write"],
+      "enforcement": "fires_alone",
+      "path": "Let an external IdP mint tokens for the identity"
+    },
+    {
+      "cloud": "azure",
+      "standard_section": "7.3",
+      "class": "Automation",
+      "source_cell": "`Microsoft.Automation/automationAccounts/runbooks/write`, `Microsoft.Automation/automationAccounts/jobs/write`, `Microsoft.Resources/deploymentScripts/write`, `Microsoft.Logic/workflows/write`",
+      "source_tokens": ["Microsoft.Automation/automationAccounts/runbooks/write", "Microsoft.Automation/automationAccounts/jobs/write", "Microsoft.Resources/deploymentScripts/write", "Microsoft.Logic/workflows/write"],
+      "permissions": ["Microsoft.Automation/automationAccounts/runbooks/write", "Microsoft.Automation/automationAccounts/jobs/write", "Microsoft.Resources/deploymentScripts/write", "Microsoft.Logic/workflows/write"],
+      "enforcement": "fires_alone",
+      "path": "Run code as the account's identity"
+    },
+    {
+      "cloud": "azure",
+      "standard_section": "7.3",
+      "class": "Secrets via control plane",
+      "source_cell": "`Microsoft.Storage/storageAccounts/listKeys/action`, `Microsoft.Web/sites/config/list/action`, `Microsoft.Web/sites/publishxml/action`, `Microsoft.ContainerService/managedClusters/listClusterAdminCredential/action`, `Microsoft.KeyVault/vaults/write` (access-policy model)",
+      "source_tokens": ["Microsoft.Storage/storageAccounts/listKeys/action", "Microsoft.Web/sites/config/list/action", "Microsoft.Web/sites/publishxml/action", "Microsoft.ContainerService/managedClusters/listClusterAdminCredential/action", "Microsoft.KeyVault/vaults/write"],
+      "permissions": ["Microsoft.Storage/storageAccounts/listKeys/action", "Microsoft.Web/sites/config/list/action", "Microsoft.Web/sites/publishxml/action", "Microsoft.ContainerService/managedClusters/listClusterAdminCredential/action", "Microsoft.KeyVault/vaults/write"],
+      "enforcement": "fires_alone",
+      "also_cites": ["CP-01", "CP-02"],
+      "path": "Data or admin access without a data-plane role"
+    },
+    {
+      "cloud": "entra",
+      "standard_section": "7.4",
+      "class": "App credential injection",
+      "source_cell": "Graph `Application.ReadWrite.All`, `Application.ReadWrite.OwnedBy` (owned apps), app or SP ownership, Application Administrator, Cloud Application Administrator",
+      "source_tokens": ["Application.ReadWrite.All", "Application.ReadWrite.OwnedBy"],
+      "permissions": ["Application.ReadWrite.All", "Application.ReadWrite.OwnedBy"],
+      "roles": ["Application Administrator", "Cloud Application Administrator"],
+      "prose_items": ["app or SP ownership"],
+      "enforcement": "fires_alone",
+      "path": "Add a client secret to a more privileged app registration or service principal, then authenticate as it",
+      "note": "Section 7.4 adds that this is both persistence and escalation: Application Administrators can add credentials to apps that hold higher privileges than they do. ID-12 requires an app instance property lock on every multi-tenant or privileged app registration."
+    },
+    {
+      "cloud": "entra",
+      "standard_section": "7.4",
+      "class": "Role management",
+      "source_cell": "`RoleManagement.ReadWrite.Directory`, `AppRoleAssignment.ReadWrite.All`, Privileged Role Administrator",
+      "source_tokens": ["RoleManagement.ReadWrite.Directory", "AppRoleAssignment.ReadWrite.All"],
+      "permissions": ["RoleManagement.ReadWrite.Directory", "AppRoleAssignment.ReadWrite.All"],
+      "roles": ["Privileged Role Administrator"],
+      "enforcement": "fires_alone",
+      "path": "Assign Global Admin"
+    },
+    {
+      "cloud": "entra",
+      "standard_section": "7.4",
+      "class": "Tenant trust",
+      "source_cell": "`Domain.ReadWrite.All`, Hybrid Identity Administrator",
+      "source_tokens": ["Domain.ReadWrite.All"],
+      "permissions": ["Domain.ReadWrite.All"],
+      "roles": ["Hybrid Identity Administrator"],
+      "enforcement": "fires_alone",
+      "path": "Add a federated domain and forge sign-ins"
+    },
+    {
+      "cloud": "entra",
+      "standard_section": "7.4",
+      "class": "Auth policy",
+      "source_cell": "`Policy.ReadWrite.ConditionalAccess`, Conditional Access Administrator, Privileged Authentication Administrator",
+      "source_tokens": ["Policy.ReadWrite.ConditionalAccess"],
+      "permissions": ["Policy.ReadWrite.ConditionalAccess"],
+      "roles": ["Conditional Access Administrator", "Privileged Authentication Administrator"],
+      "enforcement": "fires_alone",
+      "path": "Weaken MFA or CA, reset admin auth methods"
+    },
+    {
+      "cloud": "entra",
+      "standard_section": "7.4",
+      "class": "Consent",
+      "source_cell": "`DelegatedPermissionGrant.ReadWrite.All`",
+      "source_tokens": ["DelegatedPermissionGrant.ReadWrite.All"],
+      "permissions": ["DelegatedPermissionGrant.ReadWrite.All"],
+      "enforcement": "fires_alone",
+      "path": "Persistent delegated access"
+    },
+    {
+      "cloud": "kubernetes",
+      "standard_section": "7.5",
+      "class": "Prohibited verbs",
+      "source_cell": "The verbs `escalate`, `bind`, and `impersonate`",
+      "source_tokens": ["escalate", "bind", "impersonate"],
+      "verbs": ["escalate", "bind", "impersonate"],
+      "permissions": [],
+      "enforcement": "fires_alone",
+      "path": "Grant yourself permissions you do not hold, or act as another subject"
+    },
+    {
+      "cloud": "kubernetes",
+      "standard_section": "7.5",
+      "class": "Pod creation in privileged namespaces",
+      "source_cell": "`create` on `pods`, `deployments`, `daemonsets`, `jobs`, `cronjobs` in namespaces that hold privileged service accounts",
+      "source_tokens": ["create", "pods", "deployments", "daemonsets", "jobs", "cronjobs"],
+      "verbs": ["create"],
+      "resources": ["pods", "deployments", "daemonsets", "jobs", "cronjobs"],
+      "permissions": [],
+      "enforcement": "combination_only",
+      "requires_judgment": true,
+      "path": "Run a pod under a privileged service account",
+      "note": "Prohibited only in namespaces that hold privileged service accounts, which a per-file scan cannot establish. Recorded as a judgment item with the namespace named."
+    },
+    {
+      "cloud": "kubernetes",
+      "standard_section": "7.5",
+      "class": "Secret reads",
+      "source_cell": "`get`/`list`/`watch` on `secrets`",
+      "source_tokens": ["get", "list", "watch", "secrets"],
+      "verbs": ["get", "list", "watch"],
+      "resources": ["secrets"],
+      "permissions": [],
+      "enforcement": "fires_alone",
+      "also_cites": ["LP-06", "CP-01"],
+      "path": "Read every credential the namespace holds"
+    },
+    {
+      "cloud": "kubernetes",
+      "standard_section": "7.5",
+      "class": "Service account token minting",
+      "source_cell": "`create` on `serviceaccounts/token`",
+      "source_tokens": ["create", "serviceaccounts/token"],
+      "verbs": ["create"],
+      "resources": ["serviceaccounts/token"],
+      "permissions": [],
+      "enforcement": "fires_alone",
+      "path": "Mint a token for any service account in scope"
+    },
+    {
+      "cloud": "kubernetes",
+      "standard_section": "7.5",
+      "class": "Node proxy",
+      "source_cell": "`nodes/proxy`",
+      "source_tokens": ["nodes/proxy"],
+      "resources": ["nodes/proxy"],
+      "permissions": [],
+      "enforcement": "fires_alone",
+      "path": "Reach the kubelet API directly, bypassing the API server's authorization"
+    },
+    {
+      "cloud": "kubernetes",
+      "standard_section": "7.5",
+      "class": "CSR approval",
+      "source_cell": "`certificatesigningrequests/approval`",
+      "source_tokens": ["certificatesigningrequests/approval"],
+      "resources": ["certificatesigningrequests/approval"],
+      "permissions": [],
+      "enforcement": "fires_alone",
+      "path": "Approve a certificate for any identity, including a cluster admin"
+    },
+    {
+      "cloud": "kubernetes",
+      "standard_section": "7.5",
+      "class": "Webhook configuration",
+      "source_cell": "`create`/`update` on `mutatingwebhookconfigurations` and `validatingwebhookconfigurations`",
+      "source_tokens": ["create", "update", "mutatingwebhookconfigurations", "validatingwebhookconfigurations"],
+      "verbs": ["create", "update"],
+      "resources": ["mutatingwebhookconfigurations", "validatingwebhookconfigurations"],
+      "permissions": [],
+      "enforcement": "fires_alone",
+      "path": "Rewrite or bypass admission control for the whole cluster"
+    },
+    {
+      "cloud": "kubernetes",
+      "standard_section": "7.5",
+      "class": "Cluster admin",
+      "source_cell": "`cluster-admin`",
+      "source_tokens": ["cluster-admin"],
+      "role_names": ["cluster-admin"],
+      "permissions": [],
+      "enforcement": "fires_alone",
+      "path": "Full control of the cluster"
+    },
+    {
+      "cloud": "kubernetes",
+      "standard_section": "7.5",
+      "class": "Cloud bridges",
+      "source_cell": "Editing EKS access entries or `aws-auth`; `roles/container.admin`; AKS cluster admin credential listing",
+      "source_tokens": ["aws-auth", "roles/container.admin"],
+      "permissions": ["roles/container.admin"],
+      "prose_items": ["Editing EKS access entries or aws-auth", "AKS cluster admin credential listing"],
+      "enforcement": "fires_alone",
+      "path": "Cross from cloud IAM into in-cluster admin, or back out",
+      "note": "Section 7.5 also states that pods MUST NOT reach node IMDS (see ID-07)."
+    }
+  ]
+}

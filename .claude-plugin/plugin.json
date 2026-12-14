@@ -1,9 +1,14 @@
 {
   "name": "sec-arcade",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "A leveling-up arcade of Claude Code skills for AppSec and security engineering.",
   "author": {
     "name": "TryHard3r"
   },
-  "keywords": ["security", "appsec", "pentest", "vuln"]
+  "keywords": [
+    "security",
+    "appsec",
+    "pentest",
+    "vuln"
+  ]
 }

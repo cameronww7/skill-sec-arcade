@@ -1,0 +1,230 @@
+{
+  "source": "cloud-least-privilege-standard.md",
+  "standard_version": "1.0",
+  "standard_section": "6.1",
+  "description": "Section 6.1's 'Prohibited in production' table, one entry per table cell. source_cell holds the cell's exact text; scripts/least_privilege_scan.py's verify-data mode rebuilds the table from the standard and fails on any difference. identifiers are the strings the scanner actually matches; requires_judgment marks the cells whose prohibition is conditional in the standard's own wording (a count limit, 'outside the security team', 'standing', 'without an ABAC condition'), which a text scan cannot settle on its own.",
+  "rule_ids": {
+    "managed_or_builtin_attached": "LP-08",
+    "wildcard_bearing_builtin": "WC-11",
+    "customer_policy_with_action_wildcard": "WC-01",
+    "pipeline_check": "PC-03"
+  },
+  "entries": [
+    {
+      "cloud": "aws",
+      "source_cell": "AdministratorAccess",
+      "identifiers": ["AdministratorAccess", "arn:aws:iam::aws:policy/AdministratorAccess"],
+      "match_kind": "managed_policy_name",
+      "rule_id": "LP-08",
+      "requires_judgment": false,
+      "note": "Full administrative access. Section 6.1 prohibits it in production outright."
+    },
+    {
+      "cloud": "aws",
+      "source_cell": "PowerUserAccess",
+      "identifiers": ["PowerUserAccess", "arn:aws:iam::aws:policy/PowerUserAccess"],
+      "match_kind": "managed_policy_name",
+      "rule_id": "LP-08",
+      "requires_judgment": false,
+      "note": "Everything except IAM. Still far broader than any single workload needs."
+    },
+    {
+      "cloud": "aws",
+      "source_cell": "ReadOnlyAccess, ViewOnlyAccess (use custom read)",
+      "identifiers": ["ReadOnlyAccess", "ViewOnlyAccess", "arn:aws:iam::aws:policy/ReadOnlyAccess", "arn:aws:iam::aws:policy/job-function/ViewOnlyAccess"],
+      "match_kind": "managed_policy_name",
+      "rule_id": "LP-08",
+      "requires_judgment": false,
+      "note": "LP-06: these include secret reads, parameter reads, and data-plane object reads. Replace with a custom read role that excludes them."
+    },
+    {
+      "cloud": "aws",
+      "source_cell": "IAMFullAccess",
+      "identifiers": ["IAMFullAccess", "arn:aws:iam::aws:policy/IAMFullAccess"],
+      "match_kind": "managed_policy_name",
+      "rule_id": "LP-08",
+      "requires_judgment": false,
+      "note": "Carries the Section 7.1 policy-attach and trust-edit primitives wholesale."
+    },
+    {
+      "cloud": "aws",
+      "source_cell": "Any `*FullAccess` managed policy",
+      "identifiers": ["FullAccess"],
+      "match_kind": "name_suffix",
+      "rule_id": "LP-08",
+      "requires_judgment": false,
+      "note": "Any AWS-managed policy whose name ends in FullAccess, whatever the service."
+    },
+    {
+      "cloud": "aws",
+      "source_cell": "AWSCloudFormationFullAccess on app roles",
+      "identifiers": ["AWSCloudFormationFullAccess", "arn:aws:iam::aws:policy/AWSCloudFormationFullAccess"],
+      "match_kind": "managed_policy_name",
+      "rule_id": "LP-08",
+      "requires_judgment": true,
+      "note": "The standard scopes this prohibition to app roles. Whether the attached principal is an app role rather than a platform deploy role is a judgment call."
+    },
+    {
+      "cloud": "aws",
+      "source_cell": "AmazonEC2FullAccess, AmazonS3FullAccess",
+      "identifiers": ["AmazonEC2FullAccess", "AmazonS3FullAccess", "arn:aws:iam::aws:policy/AmazonEC2FullAccess", "arn:aws:iam::aws:policy/AmazonS3FullAccess"],
+      "match_kind": "managed_policy_name",
+      "rule_id": "LP-08",
+      "requires_judgment": false,
+      "note": "Named explicitly in 6.1 as well as covered by the *FullAccess suffix rule."
+    },
+    {
+      "cloud": "aws",
+      "source_cell": "Any customer policy with `\"Action\": \"*\"`",
+      "identifiers": ["\"Action\": \"*\"", "\"Action\":\"*\""],
+      "match_kind": "policy_shape",
+      "rule_id": "WC-01",
+      "requires_judgment": false,
+      "note": "A customer-managed policy granting every action. Reported under WC-01, the wildcard rule it breaks, with 6.1 cited alongside."
+    },
+    {
+      "cloud": "gcp",
+      "source_cell": "roles/owner",
+      "identifiers": ["roles/owner"],
+      "match_kind": "role_name",
+      "rule_id": "LP-08",
+      "requires_judgment": false,
+      "note": "Basic role. Google advises against basic roles in production; they carry thousands of permissions across every service."
+    },
+    {
+      "cloud": "gcp",
+      "source_cell": "roles/editor",
+      "identifiers": ["roles/editor"],
+      "match_kind": "role_name",
+      "rule_id": "LP-08",
+      "requires_judgment": false,
+      "note": "Basic role."
+    },
+    {
+      "cloud": "gcp",
+      "source_cell": "roles/viewer",
+      "identifiers": ["roles/viewer"],
+      "match_kind": "role_name",
+      "rule_id": "LP-08",
+      "requires_judgment": false,
+      "note": "Basic role. Use a custom role with an explicit includedPermissions list instead (4.2)."
+    },
+    {
+      "cloud": "gcp",
+      "source_cell": "roles/iam.securityAdmin (outside security team)",
+      "identifiers": ["roles/iam.securityAdmin"],
+      "match_kind": "role_name",
+      "rule_id": "LP-08",
+      "requires_judgment": true,
+      "note": "Prohibited outside the security team. Whether the bound principal belongs to the security team is a judgment call."
+    },
+    {
+      "cloud": "gcp",
+      "source_cell": "roles/resourcemanager.projectIamAdmin (outside platform team)",
+      "identifiers": ["roles/resourcemanager.projectIamAdmin"],
+      "match_kind": "role_name",
+      "rule_id": "LP-08",
+      "requires_judgment": true,
+      "note": "Prohibited outside the platform team."
+    },
+    {
+      "cloud": "gcp",
+      "source_cell": "roles/iam.serviceAccountTokenCreator at project level",
+      "identifiers": ["roles/iam.serviceAccountTokenCreator"],
+      "match_kind": "role_name_at_project_scope",
+      "rule_id": "PC-08",
+      "requires_judgment": false,
+      "note": "Prohibited at project level specifically. Bind it on the single service account resource instead (4.2)."
+    },
+    {
+      "cloud": "gcp",
+      "source_cell": "roles/iam.serviceAccountUser at project level",
+      "identifiers": ["roles/iam.serviceAccountUser"],
+      "match_kind": "role_name_at_project_scope",
+      "rule_id": "PC-08",
+      "requires_judgment": false,
+      "note": "Project-level binding grants actAs on every service account in the project (Section 17). Bind on the specific SA."
+    },
+    {
+      "cloud": "gcp",
+      "source_cell": "Compute Engine default SA holding Editor",
+      "identifiers": ["compute@developer.gserviceaccount.com"],
+      "match_kind": "default_service_account_with_editor",
+      "rule_id": "LP-08",
+      "requires_judgment": true,
+      "note": "Fires only when the default compute service account is bound to roles/editor. ID-11's automaticIamGrantsForDefaultServiceAccounts constraint is the structural fix."
+    },
+    {
+      "cloud": "azure",
+      "source_cell": "Owner (except at most 3 named owners per subscription, through PIM)",
+      "identifiers": ["Owner"],
+      "match_kind": "role_name",
+      "rule_id": "LP-08",
+      "requires_judgment": true,
+      "note": "Not an outright ban: Microsoft recommends no more than 3 subscription owners, and the standard requires they go through PIM. Counting owners across a whole subscription is beyond a per-file scan."
+    },
+    {
+      "cloud": "azure",
+      "source_cell": "Contributor",
+      "identifiers": ["Contributor"],
+      "match_kind": "role_name",
+      "rule_id": "LP-08",
+      "requires_judgment": false,
+      "note": "Prohibited in production. Also the CP-02 path: Contributor plus listKeys is data access with no data-plane role."
+    },
+    {
+      "cloud": "azure",
+      "source_cell": "Reader (`*/read`)",
+      "identifiers": ["Reader"],
+      "match_kind": "role_name",
+      "rule_id": "WC-11",
+      "requires_judgment": false,
+      "note": "Built-in Reader is defined as */read, a wildcard action, so WC-11 applies as well as 6.1."
+    },
+    {
+      "cloud": "azure",
+      "source_cell": "User Access Administrator",
+      "identifiers": ["User Access Administrator"],
+      "match_kind": "role_name",
+      "rule_id": "LP-08",
+      "requires_judgment": false,
+      "note": "Holds Microsoft.Authorization/roleAssignments/write, the 7.3 role-assignment primitive."
+    },
+    {
+      "cloud": "azure",
+      "source_cell": "Role Based Access Control Administrator without an ABAC condition",
+      "identifiers": ["Role Based Access Control Administrator"],
+      "match_kind": "role_name_without_abac_condition",
+      "rule_id": "OP-03",
+      "requires_judgment": true,
+      "note": "Permitted only with an ABAC condition constraining which roles and principal types can be assigned (OP-03). Fires when no condition is present on the assignment."
+    },
+    {
+      "cloud": "entra",
+      "source_cell": "Global Administrator for daily work",
+      "identifiers": ["Global Administrator"],
+      "match_kind": "role_name",
+      "rule_id": "LP-12",
+      "requires_judgment": true,
+      "note": "Prohibited for daily work; PIM-only activation is the compliant pattern. Microsoft recommends keeping assignments under five people. Whether an assignment is a daily-work account is a judgment call."
+    },
+    {
+      "cloud": "entra",
+      "source_cell": "Application Administrator, Cloud Application Administrator (standing)",
+      "identifiers": ["Application Administrator", "Cloud Application Administrator"],
+      "match_kind": "role_name_standing",
+      "rule_id": "LP-12",
+      "requires_judgment": true,
+      "note": "Prohibited as standing assignments. Both are 7.4 app-credential-injection roles: an owner can add a secret to a more privileged app and authenticate as it."
+    },
+    {
+      "cloud": "azure",
+      "source_cell": "Any custom role with wildcard Actions",
+      "identifiers": ["*"],
+      "match_kind": "custom_role_wildcard_action",
+      "rule_id": "WC-01",
+      "requires_judgment": false,
+      "note": "A custom role definition whose Actions or DataActions contain a wildcard. Reported under WC-01 with 6.1 cited alongside."
+    }
+  ]
+}

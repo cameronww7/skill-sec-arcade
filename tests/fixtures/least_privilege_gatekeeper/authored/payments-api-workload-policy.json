@@ -1,0 +1,30 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "PaymentsTableTenantScoped",
+      "Effect": "Allow",
+      "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query"],
+      "Resource": "arn:aws:dynamodb:us-east-1:111122223333:table/payments-prod",
+      "Condition": {
+        "ForAllValues:StringEquals": { "dynamodb:LeadingKeys": ["${aws:PrincipalTag/tenant_id}"] },
+        "Null": { "dynamodb:LeadingKeys": "false", "aws:PrincipalTag/tenant_id": "false" }
+      }
+    },
+    {
+      "Sid": "PaymentsEventsQueueSend",
+      "Effect": "Allow",
+      "Action": ["sqs:SendMessage"],
+      "Resource": "arn:aws:sqs:us-east-1:111122223333:payments-prod-events"
+    },
+    {
+      "Sid": "PaymentsKeyViaServiceOnly",
+      "Effect": "Allow",
+      "Action": ["kms:Decrypt", "kms:GenerateDataKey"],
+      "Resource": "arn:aws:kms:us-east-1:111122223333:key/22221111-aaaa-bbbb-cccc-333344445555",
+      "Condition": {
+        "StringEquals": { "kms:ViaService": ["dynamodb.us-east-1.amazonaws.com", "sqs.us-east-1.amazonaws.com"] }
+      }
+    }
+  ]
+}

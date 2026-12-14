@@ -1,0 +1,43 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "EverythingOnS3",
+      "Effect": "Allow",
+      "Action": ["s3:*"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "IamSelfEdit",
+      "Effect": "Allow",
+      "Action": ["iam:CreatePolicyVersion", "iam:SetDefaultPolicyVersion", "iam:UpdateAssumeRolePolicy"],
+      "Resource": "arn:aws:iam::111122223333:policy/orders-app"
+    },
+    {
+      "Sid": "StopTheAuditTrail",
+      "Effect": "Allow",
+      "Action": ["cloudtrail:StopLogging", "guardduty:DeleteDetector"],
+      "Resource": "arn:aws:cloudtrail:us-east-1:111122223333:trail/org-trail"
+    },
+    {
+      "Sid": "EverythingExceptIam",
+      "Effect": "Allow",
+      "NotAction": ["iam:DeleteRole"],
+      "Resource": "arn:aws:s3:::orders-prod-exports"
+    },
+    {
+      "Sid": "FailsOpenOnMissingKey",
+      "Effect": "Allow",
+      "Action": ["sqs:SendMessage"],
+      "Resource": "arn:aws:sqs:us-east-1:111122223333:orders-prod-events",
+      "Condition": { "StringEqualsIfExists": { "aws:PrincipalTag/env": "prod" } }
+    },
+    {
+      "Sid": "TenantScopeWithPattern",
+      "Effect": "Allow",
+      "Action": ["dynamodb:Query"],
+      "Resource": "arn:aws:dynamodb:us-east-1:111122223333:table/orders-prod",
+      "Condition": { "ForAnyValue:StringLike": { "dynamodb:LeadingKeys": ["${aws:PrincipalTag/tenant_id}-prefix"] } }
+    }
+  ]
+}

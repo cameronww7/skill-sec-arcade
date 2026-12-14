@@ -1,0 +1,7 @@
+title: Orders Platform Admin
+stage: GA
+includedPermissions:
+- resourcemanager.projects.setIamPolicy
+- iam.serviceAccountKeys.create
+- logging.sinks.delete
+- storage.objects.get

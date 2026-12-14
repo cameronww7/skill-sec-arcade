@@ -1,0 +1,86 @@
+{
+  "source": "cloud-least-privilege-standard.md",
+  "standard_version": "1.0",
+  "standard_section": "4.3",
+  "description": "The closed list of structural exceptions from Section 4.3, plus the exception-record fields Section 18 requires. Every entry's source_cell fields hold the standard's exact table-cell text; scripts/least_privilege_scan.py's verify-data mode compares them back against the standard and fails on any difference. The checks object is this skill's machine-evaluable reading of the constraints text, not additional policy: nothing here is stricter or looser than the constraints column it sits next to.",
+  "exception_tag": {
+    "convention_owner": "least-privilege-gatekeeper skill",
+    "note": "Section 4.3 requires that each exception be 'tagged in IaC and checked by the pipeline', and Section 18 requires an 'exception tag in IaC', but neither defines a tag syntax. The marker and keys below are this skill's convention so the tag can be parsed deterministically. They are not a rule from the standard; a team using a different tag format must change this object, not the standard.",
+    "marker": "least-privilege-exception:",
+    "lookback_lines": 25,
+    "lookback_note": "How far above the wildcard resource the tag may sit. 25 lines covers the normal shape: the tag above the resource declaration, with the grant nested a few levels inside it. A tag further away than this is not found, and the wildcard is reported as untagged.",
+    "json_field_names": ["least_privilege_exception", "LeastPrivilegeException"],
+    "required_keys": {
+      "sx": "Which structural exception is being claimed: SX-1, SX-2, or SX-3.",
+      "id": "The exception record's own ID (Section 18, 'ID, owner, approver').",
+      "owner": "The accountable owner (Section 18).",
+      "approver": "Security leadership for Section 7 or 8 permissions, AppSec or Security Engineering lead otherwise (Section 18).",
+      "expiry": "ISO-8601 date. Section 18 caps exceptions at 90 days; this skill can only verify that the date has not passed, not when it was issued.",
+      "justification": "Why the compliant pattern fails (Section 18)."
+    },
+    "example": "# least-privilege-exception: sx=SX-1 id=EX-2026-014 owner=orders-team approver=security-leadership expiry=2027-03-01 justification=\"shared bucket, per-tenant prefix\""
+  },
+  "entries": [
+    {
+      "id": "SX-1",
+      "source_cell_allowed_form": "`arn:aws:s3:::<exact-bucket>/<exact-prefix>/*`",
+      "source_cell_constraints": "Suffix only. The bucket and the tenant/app prefix MUST be exact. Actions MUST be listed individually. Not allowed on bucket-level ARNs.",
+      "cloud": "aws",
+      "resource_pattern": "^arn:aws:s3:::(?P<bucket>[^/*]+)/(?P<prefix>[^*]+)/\\*$",
+      "checks": {
+        "suffix_only": true,
+        "bucket_must_be_exact": true,
+        "prefix_must_be_exact": true,
+        "bucket_level_arn_forbidden": true,
+        "actions_must_be_individual": true
+      },
+      "rejection_reasons": {
+        "suffix_only": "The wildcard appears somewhere other than the trailing object-key position.",
+        "bucket_must_be_exact": "The bucket segment contains a wildcard or variable, so the exception covers more than one bucket.",
+        "prefix_must_be_exact": "There is no exact tenant/app prefix between the bucket and the trailing wildcard.",
+        "bucket_level_arn_forbidden": "The ARN is bucket-level (no object-key segment), which 4.3 does not allow under SX-1.",
+        "actions_must_be_individual": "The statement's actions are not listed individually (a service or partial wildcard is present)."
+      },
+      "related_rules": ["TI-06"]
+    },
+    {
+      "id": "SX-2",
+      "source_cell_allowed_form": "`arn:aws:logs:<region>:<acct>:log-group:<exact-name>:*`",
+      "source_cell_constraints": "Limited to `logs:CreateLogStream` and `logs:PutLogEvents`.",
+      "cloud": "aws",
+      "resource_pattern": "^arn:aws:logs:(?P<region>[^:*]+):(?P<account>[^:*]+):log-group:(?P<log_group>[^:*]+):\\*$",
+      "checks": {
+        "allowed_actions": ["logs:CreateLogStream", "logs:PutLogEvents"],
+        "region_must_be_exact": true,
+        "account_must_be_exact": true,
+        "log_group_must_be_exact": true
+      },
+      "rejection_reasons": {
+        "allowed_actions": "The statement grants an action other than logs:CreateLogStream or logs:PutLogEvents, which is the closed set 4.3 limits SX-2 to.",
+        "region_must_be_exact": "The region segment is wildcarded.",
+        "account_must_be_exact": "The account segment is wildcarded.",
+        "log_group_must_be_exact": "The log-group name is wildcarded, so this covers more than one log group."
+      },
+      "related_rules": ["WC-02"]
+    },
+    {
+      "id": "SX-3",
+      "source_cell_allowed_form": "`\"Resource\": \"*\"`",
+      "source_cell_constraints": "Only for actions that the AWS Service Authorization Reference lists with no resource types. Each action named individually. Never for write actions in Section 7 or 8.",
+      "cloud": "aws",
+      "resource_pattern": "^\\*$",
+      "checks": {
+        "resource_must_equal": "*",
+        "actions_individually_named": true,
+        "forbidden_action_sources": ["escalation-primitives.json", "side-channel-permissions.json"],
+        "requires_service_authorization_reference_check": true
+      },
+      "rejection_reasons": {
+        "actions_individually_named": "At least one action carries a wildcard instead of being named individually.",
+        "forbidden_action_sources": "At least one action appears in Section 7 or Section 8, which 4.3 never permits under SX-3."
+      },
+      "verification_gap": "Whether an action has no resource types cannot be confirmed offline: it requires the AWS Service Authorization Reference, which this skill does not ship or fetch. A tagged SX-3 that passes every other check is reported as requires_human_verification rather than silently honoured or silently failed.",
+      "related_rules": ["WC-02", "PC-04", "PC-05"]
+    }
+  ]
+}

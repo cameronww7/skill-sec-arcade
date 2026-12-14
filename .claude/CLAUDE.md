@@ -4,6 +4,7 @@
 - New skills start from `templates/SKILL.md.template`.
 - Check `ARCHITECTURE.md`'s skill-to-resource map before editing anything under `scripts/` or `references/`; other skills may depend on the file you're changing.
 - `README.md` files under `skills/*/` are human-facing only, Claude never reads them. Anything Claude needs to follow belongs in that skill's `SKILL.md`.
+- `least-privilege-gatekeeper` is the one skill that keeps its own `skills/least-privilege-gatekeeper/references/` directory (the Cloud Least Privilege and Permissions Standard plus the four JSON data files extracted from it). Don't copy that layout for a new skill, and don't move those files to the repo-root `references/`: the script's `verify-data` mode checks the data files against the standard copy, so the two have to stay together. `skills/least-privilege-gatekeeper/references/cloud-least-privilege-standard.md` is the one canonical copy of that standard, and nothing in this repo ever edits it: it is the skill's input, never its output. `tests/test_least_privilege_scan.py` pins its checksum, so an accidental edit fails the suite rather than quietly changing what every report cites. Revising the standard means updating that pinned checksum and re-running `verify-data`, since a revision almost certainly moves the Section 4.3, 6.1, 7, or 8 content the data files were extracted from.
 - See `ARCHITECTURE.md` for the full repo layout, the skill-to-resource map, and why this repo's distribution model is plugin-install-only.
 
 # Code Style Guide

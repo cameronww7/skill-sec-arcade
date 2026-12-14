@@ -1,0 +1,14 @@
+{
+  "Name": "Orders Platform Admin",
+  "IsCustom": true,
+  "Description": "Everything the orders platform team needs",
+  "Actions": [
+    "*/read",
+    "Microsoft.Authorization/roleAssignments/write",
+    "Microsoft.Storage/storageAccounts/listKeys/action"
+  ],
+  "NotActions": ["Microsoft.Authorization/elevateAccess/action"],
+  "DataActions": [],
+  "NotDataActions": [],
+  "AssignableScopes": ["/"]
+}
